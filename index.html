@@ -840,7 +840,7 @@
       pyramidBase = 0;
       maxPileHeight = 0;
 
-      waveTotal = Math.round(45 + (state.stage - 1) * 18 + Math.min(240, Math.pow(state.stage - 1, 1.12) * 5)) * 4; // 僵尸数量为原版 4 倍
+      waveTotal = Math.round(45 + (state.stage - 1) * 18 + Math.min(240, Math.pow(state.stage - 1, 1.12) * 5)) * 3; // 僵尸数量为原版 3 倍
       waveSpawned = 0;
       waveKilled = 0;
       waveSpawnTimer = 0.25;
@@ -859,7 +859,7 @@
       const s = state.stage;
       // Combined linear + exponential HP growth so zombies stay genuinely tough against high-DPS late builds
       const linearFactor = 1 + (s - 1) * 0.18;
-      const hpScale = Math.pow(1.33, s - 1) * linearFactor * 1.5; // 僵尸血量提升 1.5 倍
+      const hpScale = Math.pow(1.33, s - 1) * linearFactor * 2.5; // 僵尸血量为原版 2.5 倍
       const coinScale = Math.pow(1.18, s - 1);
       const speedScale = 1 + Math.min(0.55, (s - 1) * 0.025);
 
