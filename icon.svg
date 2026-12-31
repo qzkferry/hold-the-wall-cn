@@ -1,0 +1,39 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#0a1220"/>
+      <stop offset="100%" stop-color="#17273b"/>
+    </linearGradient>
+    <linearGradient id="beam" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#e0f2fe" stop-opacity="0.45"/>
+      <stop offset="100%" stop-color="#38bdf8" stop-opacity="0"/>
+    </linearGradient>
+  </defs>
+  <rect width="512" height="512" rx="108" fill="url(#bg)"/>
+  <polygon points="210,136 470,320 390,450 210,145" fill="url(#beam)"/>
+  <!-- Shipping container wall -->
+  <rect x="64" y="344" width="144" height="72" rx="6" fill="#26455d" stroke="#0f172a" stroke-width="6"/>
+  <rect x="64" y="272" width="144" height="72" rx="6" fill="#6e5628" stroke="#0f172a" stroke-width="6"/>
+  <rect x="64" y="200" width="144" height="72" rx="6" fill="#5b2b2b" stroke="#0f172a" stroke-width="6"/>
+  <rect x="64" y="132" width="144" height="68" rx="6" fill="#2d4f3d" stroke="#0f172a" stroke-width="6"/>
+  <rect x="58" y="122" width="156" height="16" rx="4" fill="#64748b"/>
+  <!-- Searchlight lamp -->
+  <circle cx="206" cy="120" r="10" fill="#fef08a"/>
+  <!-- Defender silhouette -->
+  <rect x="134" y="92" width="26" height="30" rx="4" fill="#e2e8f0"/>
+  <rect x="138" y="100" width="18" height="12" fill="#38bdf8"/>
+  <circle cx="147" cy="80" r="11" fill="#fde68a"/>
+  <path d="M134 78 A14 14 0 0 1 160 78 Z" fill="#94a3b8"/>
+  <rect x="158" y="98" width="28" height="7" rx="2" fill="#cbd5e1"/>
+  <!-- Zombie pyramid -->
+  <polygon points="210,416 210,235 395,416" fill="#1b2e23"/>
+  <circle cx="236" cy="272" r="15" fill="#84cc16"/>
+  <circle cx="268" cy="306" r="15" fill="#84cc16"/>
+  <circle cx="302" cy="342" r="15" fill="#a78bfa"/>
+  <circle cx="342" cy="380" r="18" fill="#eab308"/>
+  <circle cx="256" cy="350" r="14" fill="#65a30d"/>
+  <circle cx="294" cy="384" r="14" fill="#65a30d"/>
+  <!-- Ground -->
+  <rect x="0" y="416" width="512" height="96" fill="#111c26"/>
+  <rect x="0" y="414" width="512" height="6" fill="#334155"/>
+</svg>
