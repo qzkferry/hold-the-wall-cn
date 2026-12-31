@@ -1,0 +1,2747 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="theme-color" content="#0b111b" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="守住城墙" />
+  <link rel="manifest" href="./manifest.json" />
+  <link rel="icon" type="image/svg+xml" href="./icon.svg" />
+  <link rel="apple-touch-icon" href="./icon-192.png" />
+  <title>守住城墙 — 抵御尸潮</title>
+  <script src="./tailwind.js"></script>
+  <style>
+    :root {
+      --background: #0b111b;
+      --content: #0f172a;
+      --card: #111827;
+      --border: #1e293b;
+      --card-border: #1e293b;
+      --foreground: #f1f5f9;
+      --muted-foreground: #94a3b8;
+      --primary: #0284c7;
+      --primary-foreground: #ffffff;
+    }
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+      user-select: none;
+      -webkit-user-select: none;
+      -webkit-touch-callout: none;
+    }
+    html, body {
+      margin: 0;
+      padding: env(safe-area-inset-top, 0px) env(safe-area-inset-right, 0px) env(safe-area-inset-bottom, 0px) env(safe-area-inset-left, 0px);
+      background-color: #0b111b;
+      color: #f1f5f9;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", "Noto Sans SC", sans-serif;
+      overscroll-behavior: none;
+      min-height: 100%;
+      overflow-x: hidden;
+      user-select: none;
+      -webkit-user-select: none;
+      -webkit-touch-callout: none;
+    }
+    .game-canvas-wrap {
+      position: relative;
+      background: #0a1018;
+      touch-action: none;
+      user-select: none;
+      -webkit-user-select: none;
+      -webkit-touch-callout: none;
+    }
+    canvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+      cursor: crosshair;
+      touch-action: none;
+      user-select: none;
+      -webkit-user-select: none;
+      -webkit-touch-callout: none;
+      -webkit-user-drag: none;
+    }
+    .custom-scroll::-webkit-scrollbar { width: 6px; height: 6px; }
+    .custom-scroll::-webkit-scrollbar-track { background: transparent; }
+    .custom-scroll::-webkit-scrollbar-thumb { background: rgba(148,163,184,0.3); border-radius: 999px; }
+    @keyframes pulseBorder {
+      0%, 100% { box-shadow: 0 0 0 0 rgba(239, 68, 68, 0.55); }
+      50% { box-shadow: 0 0 0 6px rgba(239, 68, 68, 0); }
+    }
+    .danger-pulse { animation: pulseBorder 1.1s infinite; }
+    .skill-btn { position: relative; overflow: hidden; }
+    .skill-cd-fill {
+      position: absolute;
+      inset: 0;
+      background: rgba(0, 0, 0, 0.62);
+      transform-origin: bottom;
+      pointer-events: none;
+    }
+  </style>
+</head>
+<body class="bg-[var(--background)] text-[var(--foreground)] antialiased">
+  <div id="app" class="w-full max-w-[1360px] mx-auto p-2 sm:p-3 lg:p-4">
+    <!-- Top Header Bar -->
+    <header class="flex flex-wrap items-center justify-between gap-2 mb-2.5 pb-2 border-b border-[var(--border)]">
+      <div class="flex items-center gap-2.5 min-w-0">
+        <div class="w-8 h-8 rounded-lg flex items-center justify-center font-black text-sm shrink-0"
+             style="background: linear-gradient(135deg, #f59e0b, #dc2626); color: #fff;">
+          🧱
+        </div>
+        <div class="min-w-0">
+          <div class="flex items-center gap-2">
+            <h1 class="text-sm sm:text-base font-extrabold tracking-tight truncate">守住城墙</h1>
+            <span id="stageBadge" class="text-xs font-bold px-2 py-0.5 rounded-md bg-[var(--card)] border border-[var(--border)] tabular-nums">港口 1-1</span>
+          </div>
+          <p class="text-xs text-[var(--muted-foreground)] truncate">点击战场开火 · 丧尸会叠罗汉爬墙</p>
+        </div>
+      </div>
+
+      <div class="flex items-center gap-1.5 sm:gap-2 flex-wrap">
+        <div class="flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-[var(--card)] border border-[var(--border)]">
+          <span class="text-sm">🪙</span>
+          <span id="coinsDisplay" class="font-extrabold text-sm tabular-nums text-amber-500">50</span>
+          <span id="dpsTopBadge" class="hidden sm:inline text-xs text-[var(--muted-foreground)] border-l border-[var(--border)] pl-2 tabular-nums">0 伤害/秒</span>
+        </div>
+
+        <button id="speedBtn" class="px-2.5 py-1 rounded-lg text-xs font-bold bg-[var(--card)] border border-[var(--border)] hover:opacity-85 transition tabular-nums" title="游戏速度">
+          1×
+        </button>
+        <button id="pauseBtn" class="px-2.5 py-1 rounded-lg text-xs font-bold bg-[var(--card)] border border-[var(--border)] hover:opacity-85 transition" title="暂停（空格）">
+          ⏸
+        </button>
+        <button id="soundBtn" class="px-2.5 py-1 rounded-lg text-xs font-bold bg-[var(--card)] border border-[var(--border)] hover:opacity-85 transition" title="音效">
+          🔊
+        </button>
+        <button id="resetBtn" class="px-2.5 py-1 rounded-lg text-xs font-semibold bg-[var(--card)] border border-[var(--border)] text-[var(--muted-foreground)] hover:text-red-500 transition" title="重置进度">
+          重置
+        </button>
+      </div>
+    </header>
+
+    <!-- Main Layout: Battlefield + Control Dock -->
+    <div class="grid grid-cols-1 lg:grid-cols-[1fr_400px] gap-3 items-start">
+      <!-- Left Column: Canvas + Wave Bar + Tactical Skills -->
+      <div class="flex flex-col gap-2.5 min-w-0">
+        <!-- Battlefield Viewport -->
+        <div id="canvasShell" class="game-canvas-wrap w-full rounded-xl overflow-hidden border border-[var(--border)] shadow-lg" style="height: clamp(350px, 56vh, 620px);">
+          <canvas id="gameCanvas"></canvas>
+
+          <!-- Floating In-Canvas HUD Top-Left: Wall Integrity & Height -->
+          <div class="absolute top-2.5 left-2.5 right-2.5 flex items-start justify-between gap-2 pointer-events-none">
+            <div class="flex flex-col gap-1.5 bg-slate-950/75 backdrop-blur-sm border border-slate-700/70 rounded-lg px-2.5 py-1.5 text-slate-100">
+              <div class="flex items-center gap-2 text-xs font-bold">
+                <span>🧱 城墙 <span id="wallHeightHud" class="text-amber-400 tabular-nums">10.0 米</span></span>
+                <span class="text-slate-400">•</span>
+                <span id="wallHpText" class="tabular-nums text-emerald-400">250 / 250</span>
+              </div>
+              <div class="w-40 sm:w-48 h-2 bg-slate-800 rounded-full overflow-hidden">
+                <div id="wallHpBar" class="h-full bg-emerald-500 transition-all duration-150" style="width: 100%"></div>
+              </div>
+            </div>
+
+            <div class="flex flex-col items-end gap-1 bg-slate-950/75 backdrop-blur-sm border border-slate-700/70 rounded-lg px-2.5 py-1.5 text-slate-100">
+              <div class="flex items-center gap-1.5 text-xs font-bold tabular-nums">
+                <span>🧟</span>
+                <span id="zombiesLeftHud">42</span>
+                <span class="text-slate-400 font-normal">剩余</span>
+              </div>
+              <div class="text-xs text-amber-300 font-semibold tabular-nums">
+                尸潮峰值：<span id="pileHeightHud">0.0 米</span>
+              </div>
+            </div>
+          </div>
+
+          <!-- Boss HP Bar (shown during boss fight) -->
+          <div id="bossHud" class="hidden absolute top-16 right-2.5 w-[min(220px,56%)] bg-slate-950/85 border border-red-500/70 rounded-lg px-2.5 py-1.5 pointer-events-none">
+            <div class="flex items-center justify-between gap-2 text-xs font-extrabold text-red-400 mb-1">
+              <span id="bossNameHud" class="truncate">💀 泰坦</span>
+              <span id="bossHpText" class="tabular-nums shrink-0">1000 / 1000</span>
+            </div>
+            <div class="w-full h-2 bg-slate-800 rounded-full overflow-hidden">
+              <div id="bossHpBar" class="h-full bg-gradient-to-r from-red-600 to-amber-500 transition-all duration-100" style="width:100%"></div>
+            </div>
+          </div>
+
+          <!-- Stage Clear Toast -->
+          <div id="stageBanner" class="hidden absolute inset-0 flex items-center justify-center bg-slate-950/45 backdrop-blur-[2px] z-10">
+            <div class="bg-slate-900/95 border border-amber-500/60 rounded-2xl px-6 py-5 text-center shadow-2xl max-w-xs mx-3 text-slate-100">
+              <div class="text-2xl mb-1">🏆</div>
+              <div id="stageBannerTitle" class="text-lg font-black text-amber-400">击退尸潮！</div>
+              <div id="stageBannerSub" class="text-xs text-slate-300 mt-1 mb-4">防守奖励：+120 🪙</div>
+              <button id="nextStageBtn" class="w-full py-2.5 px-4 rounded-xl font-extrabold text-sm bg-emerald-500 hover:bg-emerald-400 text-slate-950 transition cursor-pointer">
+                下一波 →
+              </button>
+            </div>
+          </div>
+
+          <!-- Defeat Overlay -->
+          <div id="defeatBanner" class="hidden absolute inset-0 flex items-center justify-center bg-red-950/65 backdrop-blur-[3px] z-10">
+            <div class="bg-slate-900/95 border border-red-500/70 rounded-2xl px-6 py-5 text-center shadow-2xl max-w-xs mx-3 text-slate-100">
+              <div class="text-3xl mb-1">💥</div>
+              <div class="text-lg font-black text-red-400">城墙被突破！</div>
+              <div class="text-xs text-slate-300 mt-1 mb-4">所有士兵、升级和金币都会保留。加高城墙或强化部队，再试一次！</div>
+              <div class="flex flex-col gap-2">
+                <button id="retryStageBtn" class="w-full py-2.5 px-4 rounded-xl font-extrabold text-sm bg-amber-500 hover:bg-amber-400 text-slate-950 transition cursor-pointer">
+                  重新挑战本波
+                </button>
+                <button id="prevStageBtn" class="w-full py-2 px-4 rounded-xl font-bold text-xs bg-slate-800 hover:bg-slate-700 text-slate-200 transition cursor-pointer">
+                  ← 退回上一波（刷金币）
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Wave Progress Bar (inspired by Hold The Wall red bar) -->
+        <div class="rounded-xl bg-[var(--card)] border border-[var(--border)] p-2.5 flex flex-col gap-2">
+          <div class="relative w-full h-6 rounded-lg overflow-hidden bg-slate-800/80 border border-[var(--border)]">
+            <div id="waveProgressBar" class="h-full transition-all duration-200"
+                 style="width: 0%; background: linear-gradient(90deg, #ef4444, #f97316);"></div>
+            <div class="absolute inset-0 flex items-center justify-between px-3 text-xs font-extrabold text-white drop-shadow">
+              <span id="waveLabelLeft">第 1-1 波</span>
+              <span id="waveLabelCenter" class="tabular-nums">0 / 42</span>
+              <span id="waveLabelRight" class="tabular-nums">守军：1</span>
+            </div>
+          </div>
+
+          <!-- Active Tactical Abilities -->
+          <div class="grid grid-cols-3 gap-2">
+            <button id="skillNapalm" class="skill-btn flex items-center justify-center gap-1.5 py-2 px-2 rounded-lg text-xs font-extrabold border border-orange-500/40 bg-orange-500/15 text-orange-600 hover:bg-orange-500/25 transition cursor-pointer">
+              <div class="skill-cd-fill" id="cdNapalm" style="transform: scaleY(0)"></div>
+              <span class="relative z-10">🔥 凝固汽油弹</span>
+              <span class="relative z-10 text-[11px] opacity-75 hidden sm:inline">[1]</span>
+              <span id="cdTextNapalm" class="relative z-10 bg-slate-900/85 text-white px-1.5 py-0.5 rounded text-[11px] font-mono hidden"></span>
+            </button>
+
+            <button id="skillAirstrike" class="skill-btn flex items-center justify-center gap-1.5 py-2 px-2 rounded-lg text-xs font-extrabold border border-red-500/40 bg-red-500/15 text-red-600 hover:bg-red-500/25 transition cursor-pointer">
+              <div class="skill-cd-fill" id="cdAirstrike" style="transform: scaleY(0)"></div>
+              <span class="relative z-10">✈️ 空袭</span>
+              <span class="relative z-10 text-[11px] opacity-75 hidden sm:inline">[2]</span>
+              <span id="cdTextAirstrike" class="relative z-10 bg-slate-900/85 text-white px-1.5 py-0.5 rounded text-[11px] font-mono hidden"></span>
+            </button>
+
+            <button id="skillOverdrive" class="skill-btn flex items-center justify-center gap-1.5 py-2 px-2 rounded-lg text-xs font-extrabold border border-sky-500/40 bg-sky-500/15 text-sky-600 hover:bg-sky-500/25 transition cursor-pointer">
+              <div class="skill-cd-fill" id="cdOverdrive" style="transform: scaleY(0)"></div>
+              <span class="relative z-10">⚡ 超频</span>
+              <span class="relative z-10 text-[11px] opacity-75 hidden sm:inline">[3]</span>
+              <span id="cdTextOverdrive" class="relative z-10 bg-slate-900/85 text-white px-1.5 py-0.5 rounded text-[11px] font-mono hidden"></span>
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Right Column: Defense Roster & Wall Upgrades -->
+      <aside class="rounded-xl bg-[var(--card)] border border-[var(--border)] flex flex-col overflow-hidden lg:max-h-[calc(clamp(350px,56vh,620px)+118px)]">
+        <!-- Tabs + Total DPS -->
+        <div class="flex items-center justify-between gap-2 px-3 py-2.5 border-b border-[var(--border)] shrink-0">
+          <div class="flex items-center gap-1 bg-[var(--background)] p-1 rounded-lg border border-[var(--border)]">
+            <button id="tabDefense" class="px-2.5 py-1 rounded-md text-xs font-extrabold transition cursor-pointer bg-sky-600 text-white">
+              防御
+            </button>
+            <button id="tabFortress" class="px-2.5 py-1 rounded-md text-xs font-extrabold transition cursor-pointer text-[var(--muted-foreground)] hover:text-[var(--foreground)]">
+              城墙与点击
+            </button>
+          </div>
+          <div class="text-right">
+            <div class="text-xs font-black tabular-nums" id="totalDpsDisplay">29 伤害/秒</div>
+            <div class="text-[11px] text-[var(--muted-foreground)]">总伤害/秒</div>
+          </div>
+        </div>
+
+        <!-- Defense Tab Content -->
+        <div id="panelDefense" class="p-2.5 flex flex-col gap-2 overflow-y-auto custom-scroll">
+          <!-- Unit rows injected dynamically -->
+          <div id="unitsList" class="flex flex-col gap-2"></div>
+
+          <!-- Unlock New Unit Card -->
+          <div id="unlockUnitCard" class="rounded-xl border border-dashed border-emerald-500/50 bg-emerald-500/10 p-3 flex items-center justify-between gap-2">
+            <div class="min-w-0">
+              <div class="text-xs font-black uppercase tracking-wide text-emerald-500">招募新士兵</div>
+              <div id="unlockUnitSub" class="text-xs text-[var(--muted-foreground)] mt-0.5">从 2 名专家中选 1 名上墙</div>
+            </div>
+            <button id="unlockUnitBtn" class="shrink-0 px-3.5 py-2 rounded-lg text-xs font-black bg-emerald-500 hover:bg-emerald-400 text-slate-950 disabled:opacity-40 disabled:cursor-not-allowed transition cursor-pointer tabular-nums">
+              🪙 220
+            </button>
+          </div>
+
+          <!-- Quick Raise Wall Shortcut inside Defense tab for convenience -->
+          <div class="mt-1 pt-2 border-t border-[var(--border)]">
+            <div class="rounded-xl border border-[var(--border)] bg-[var(--background)] p-2.5 flex items-center justify-between gap-2">
+              <div class="min-w-0">
+                <div class="flex items-center gap-1.5 text-xs font-extrabold">
+                  <span>🏗️ 加高城墙</span>
+                  <span id="quickWallLvl" class="px-1.5 py-0.5 rounded bg-amber-500/15 text-amber-500 tabular-nums">10.0 米</span>
+                </div>
+                <div class="text-xs text-[var(--muted-foreground)] mt-0.5">+2.5 米高度、+生命值、金币 +12%</div>
+              </div>
+              <button id="quickRaiseWallBtn" class="shrink-0 px-3 py-2 rounded-lg text-xs font-black bg-amber-500 hover:bg-amber-400 text-slate-950 disabled:opacity-40 disabled:cursor-not-allowed transition cursor-pointer tabular-nums">
+                🪙 120
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <!-- Fortress & Clicker Tab Content -->
+        <div id="panelFortress" class="hidden p-2.5 flex flex-col gap-2.5 overflow-y-auto custom-scroll">
+          <!-- Raise Wall -->
+          <div class="rounded-xl border border-[var(--border)] bg-[var(--background)] p-3 flex items-center justify-between gap-2">
+            <div class="min-w-0">
+              <div class="flex items-center gap-2 text-xs font-black">
+                <span>🏗️ 吊装集装箱</span>
+                <span id="fortWallHeight" class="text-amber-500 tabular-nums">10.0 米</span>
+              </div>
+              <div class="text-xs text-[var(--muted-foreground)] mt-0.5">吊车加高 +2.5 米。更难被突破，最大生命 +140，修复 35%，金币 +12%。</div>
+            </div>
+            <button id="fortRaiseWallBtn" class="shrink-0 px-3 py-2 rounded-lg text-xs font-black bg-amber-500 hover:bg-amber-400 text-slate-950 disabled:opacity-40 disabled:cursor-not-allowed transition cursor-pointer tabular-nums">
+              🪙 120
+            </button>
+          </div>
+
+          <!-- Clicker Turret -->
+          <div class="rounded-xl border border-[var(--border)] bg-[var(--background)] p-3 flex items-center justify-between gap-2">
+            <div class="min-w-0">
+              <div class="flex items-center gap-2 text-xs font-black">
+                <span>🎯 手动炮塔（点击）</span>
+                <span id="clickLvlBadge" class="text-sky-500 tabular-nums">1 级</span>
+              </div>
+              <div id="clickStatsText" class="text-xs text-[var(--muted-foreground)] mt-0.5">点击伤害：22 · 爆炸范围 1.4 米 · 按住鼠标连射！</div>
+            </div>
+            <button id="upgradeClickBtn" class="shrink-0 px-3 py-2 rounded-lg text-xs font-black bg-sky-500 hover:bg-sky-400 text-slate-950 disabled:opacity-40 disabled:cursor-not-allowed transition cursor-pointer tabular-nums">
+              🪙 40
+            </button>
+          </div>
+
+          <!-- Electrified Wall Spikes -->
+          <div class="rounded-xl border border-[var(--border)] bg-[var(--background)] p-3 flex items-center justify-between gap-2">
+            <div class="min-w-0">
+              <div class="flex items-center gap-2 text-xs font-black">
+                <span>⚡ 放电尖刺</span>
+                <span id="trapsLvlBadge" class="text-purple-500 tabular-nums">0 级</span>
+              </div>
+              <div id="trapsStatsText" class="text-xs text-[var(--muted-foreground)] mt-0.5">电击并减速所有沿墙攀爬的丧尸。</div>
+            </div>
+            <button id="upgradeTrapsBtn" class="shrink-0 px-3 py-2 rounded-lg text-xs font-black bg-purple-500 hover:bg-purple-400 text-white disabled:opacity-40 disabled:cursor-not-allowed transition cursor-pointer tabular-nums">
+              🪙 90
+            </button>
+          </div>
+
+          <!-- Emergency Repair -->
+          <div class="rounded-xl border border-[var(--border)] bg-[var(--background)] p-3 flex items-center justify-between gap-2">
+            <div class="min-w-0">
+              <div class="flex items-center gap-2 text-xs font-black">
+                <span>🔧 紧急维修</span>
+                <span id="repairHpBadge" class="text-emerald-500 tabular-nums">100%</span>
+              </div>
+              <div class="text-xs text-[var(--muted-foreground)] mt-0.5">恢复 50% 墙顶耐久，并击退墙顶的丧尸。</div>
+            </div>
+            <button id="repairWallBtn" class="shrink-0 px-3 py-2 rounded-lg text-xs font-black bg-emerald-500 hover:bg-emerald-400 text-slate-950 disabled:opacity-40 disabled:cursor-not-allowed transition cursor-pointer tabular-nums">
+              🪙 60
+            </button>
+          </div>
+
+          <!-- Coin Greed / Economy -->
+          <div class="rounded-xl border border-[var(--border)] bg-[var(--background)] p-3 flex items-center justify-between gap-2">
+            <div class="min-w-0">
+              <div class="flex items-center gap-2 text-xs font-black">
+                <span>💰 战利品补给</span>
+                <span id="greedLvlBadge" class="text-amber-500 tabular-nums">×1.00</span>
+              </div>
+              <div class="text-xs text-[var(--muted-foreground)] mt-0.5">击杀丧尸和清完一波的金币 +20%。</div>
+            </div>
+            <button id="upgradeGreedBtn" class="shrink-0 px-3 py-2 rounded-lg text-xs font-black bg-amber-500 hover:bg-amber-400 text-slate-950 disabled:opacity-40 disabled:cursor-not-allowed transition cursor-pointer tabular-nums">
+              🪙 100
+            </button>
+          </div>
+        </div>
+      </aside>
+    </div>
+  </div>
+
+  <!-- Unit Selection Modal (Choose 1 of 2, matching Hold The Wall screenshots!) -->
+  <div id="choiceModal" class="hidden fixed inset-0 z-50 flex items-center justify-center bg-slate-950/80 backdrop-blur-sm p-3">
+    <div class="w-full max-w-xl rounded-2xl bg-slate-900 border border-slate-700 p-4 sm:p-5 shadow-2xl text-slate-100">
+      <div class="text-center mb-4">
+        <div class="text-xs font-extrabold uppercase tracking-widest text-sky-400">新的守墙士兵</div>
+        <h2 class="text-xl sm:text-2xl font-black mt-0.5">选择一名</h2>
+      </div>
+      <div id="choiceCards" class="grid grid-cols-1 sm:grid-cols-2 gap-3"></div>
+      <div class="text-center mt-3">
+        <button id="cancelChoiceBtn" class="text-xs text-slate-400 hover:text-slate-200 underline cursor-pointer">
+          取消（退还金币）
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+  (() => {
+    'use strict';
+
+    // ===================== WEB AUDIO SYNTH =====================
+    class SoundFX {
+      constructor() {
+        this.enabled = true;
+        this.ctx = null;
+        this.lastShotTime = 0;
+        this.lastCoinTime = 0;
+      }
+      init() {
+        if (!this.ctx && (window.AudioContext || window.webkitAudioContext)) {
+          this.ctx = new (window.AudioContext || window.webkitAudioContext)();
+        }
+        if (this.ctx && this.ctx.state === 'suspended') {
+          this.ctx.resume().catch(() => {});
+        }
+      }
+      play(type) {
+        if (!this.enabled) return;
+        this.init();
+        if (!this.ctx) return;
+        const now = this.ctx.currentTime;
+
+        if (type === 'shot' || type === 'minigun') {
+          if (now - this.lastShotTime < 0.045) return;
+          this.lastShotTime = now;
+          const osc = this.ctx.createOscillator();
+          const gain = this.ctx.createGain();
+          osc.type = 'sawtooth';
+          osc.frequency.setValueAtTime(type === 'minigun' ? 240 : 190, now);
+          osc.frequency.exponentialRampToValueAtTime(55, now + 0.055);
+          gain.gain.setValueAtTime(0.05, now);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + 0.055);
+          osc.connect(gain); gain.connect(this.ctx.destination);
+          osc.start(now); osc.stop(now + 0.06);
+        } else if (type === 'clickshot') {
+          const osc = this.ctx.createOscillator();
+          const gain = this.ctx.createGain();
+          osc.type = 'triangle';
+          osc.frequency.setValueAtTime(340, now);
+          osc.frequency.exponentialRampToValueAtTime(75, now + 0.09);
+          gain.gain.setValueAtTime(0.09, now);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + 0.09);
+          osc.connect(gain); gain.connect(this.ctx.destination);
+          osc.start(now); osc.stop(now + 0.1);
+        } else if (type === 'sniper') {
+          const osc = this.ctx.createOscillator();
+          const gain = this.ctx.createGain();
+          osc.type = 'square';
+          osc.frequency.setValueAtTime(720, now);
+          osc.frequency.exponentialRampToValueAtTime(90, now + 0.15);
+          gain.gain.setValueAtTime(0.08, now);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + 0.15);
+          osc.connect(gain); gain.connect(this.ctx.destination);
+          osc.start(now); osc.stop(now + 0.16);
+        } else if (type === 'boom') {
+          const bufferSize = this.ctx.sampleRate * 0.24;
+          const buffer = this.ctx.createBuffer(1, bufferSize, this.ctx.sampleRate);
+          const data = buffer.getChannelData(0);
+          for (let i = 0; i < bufferSize; i++) data[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / bufferSize, 1.8);
+          const noise = this.ctx.createBufferSource();
+          noise.buffer = buffer;
+          const filter = this.ctx.createBiquadFilter();
+          filter.type = 'lowpass';
+          filter.frequency.setValueAtTime(360, now);
+          filter.frequency.exponentialRampToValueAtTime(60, now + 0.24);
+          const gain = this.ctx.createGain();
+          gain.gain.setValueAtTime(0.18, now);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + 0.24);
+          noise.connect(filter); filter.connect(gain); gain.connect(this.ctx.destination);
+          noise.start(now);
+        } else if (type === 'zap') {
+          const osc = this.ctx.createOscillator();
+          const gain = this.ctx.createGain();
+          osc.type = 'sawtooth';
+          osc.frequency.setValueAtTime(980, now);
+          osc.frequency.linearRampToValueAtTime(340, now + 0.08);
+          gain.gain.setValueAtTime(0.055, now);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + 0.09);
+          osc.connect(gain); gain.connect(this.ctx.destination);
+          osc.start(now); osc.stop(now + 0.1);
+        } else if (type === 'coin') {
+          if (now - this.lastCoinTime < 0.07) return;
+          this.lastCoinTime = now;
+          const osc = this.ctx.createOscillator();
+          const gain = this.ctx.createGain();
+          osc.type = 'sine';
+          osc.frequency.setValueAtTime(880, now);
+          osc.frequency.setValueAtTime(1240, now + 0.04);
+          gain.gain.setValueAtTime(0.045, now);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + 0.11);
+          osc.connect(gain); gain.connect(this.ctx.destination);
+          osc.start(now); osc.stop(now + 0.12);
+        } else if (type === 'upgrade') {
+          [523, 659, 784].forEach((freq, idx) => {
+            const osc = this.ctx.createOscillator();
+            const gain = this.ctx.createGain();
+            osc.type = 'triangle';
+            osc.frequency.setValueAtTime(freq, now + idx * 0.05);
+            gain.gain.setValueAtTime(0.07, now + idx * 0.05);
+            gain.gain.exponentialRampToValueAtTime(0.001, now + idx * 0.05 + 0.14);
+            osc.connect(gain); gain.connect(this.ctx.destination);
+            osc.start(now + idx * 0.05); osc.stop(now + idx * 0.05 + 0.15);
+          });
+        } else if (type === 'crane') {
+          const osc = this.ctx.createOscillator();
+          const gain = this.ctx.createGain();
+          osc.type = 'sine';
+          osc.frequency.setValueAtTime(110, now);
+          osc.frequency.exponentialRampToValueAtTime(42, now + 0.25);
+          gain.gain.setValueAtTime(0.18, now);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + 0.26);
+          osc.connect(gain); gain.connect(this.ctx.destination);
+          osc.start(now); osc.stop(now + 0.27);
+        }
+      }
+    }
+    const sfx = new SoundFX();
+
+    // ===================== UNIT DEFINITIONS =====================
+    const UNIT_DEFS = {
+      rifleman: {
+        id: 'rifleman',
+        name: '步枪手',
+        role: '精准射击高处的丧尸',
+        color: '#38bdf8',
+        baseDmg: 16,
+        dmgScale: 1.24,
+        baseRate: 1.7,
+        ratePerLvl: 0.16,
+        baseCost: 35,
+        costScale: 1.32,
+        stat1Label: '伤害',
+        stat2Label: '射速/秒',
+        diagram: 'rifle'
+      },
+      flamer: {
+        id: 'flamer',
+        name: '喷火兵',
+        role: '烧尽墙根整堆丧尸',
+        color: '#f97316',
+        baseDmg: 48, // dmg per second
+        dmgScale: 1.25,
+        baseRate: 6.0, // ticks/sec
+        ratePerLvl: 0.25,
+        baseCost: 110,
+        costScale: 1.34,
+        range: 4.4,
+        stat1Label: '伤害/秒',
+        stat2Label: '射程',
+        diagram: 'flamer'
+      },
+      sniper: {
+        id: 'sniper',
+        name: '狙击手',
+        role: '最多穿透 10 只丧尸',
+        color: '#a3e635',
+        baseDmg: 44,
+        dmgScale: 1.27,
+        baseRate: 0.72,
+        ratePerLvl: 0.055,
+        pierce: 10,
+        baseCost: 110,
+        costScale: 1.34,
+        stat1Label: '伤害',
+        stat2Label: '射速/秒',
+        diagram: 'sniper'
+      },
+      mortar: {
+        id: 'mortar',
+        name: '迫击炮手',
+        role: '吊射打击远处尸群',
+        color: '#facc15',
+        baseDmg: 68,
+        dmgScale: 1.26,
+        baseRate: 0.48,
+        ratePerLvl: 0.035,
+        blastRadius: 3.1,
+        baseCost: 240,
+        costScale: 1.35,
+        stat1Label: '范围伤害',
+        stat2Label: '射速/秒',
+        diagram: 'mortar'
+      },
+      rocketeer: {
+        id: 'rocketeer',
+        name: '火箭兵',
+        role: '重型火箭，轰塌尸堆',
+        color: '#ef4444',
+        baseDmg: 92,
+        dmgScale: 1.27,
+        baseRate: 0.36,
+        ratePerLvl: 0.028,
+        blastRadius: 3.9,
+        baseCost: 240,
+        costScale: 1.35,
+        stat1Label: '范围伤害',
+        stat2Label: '射速/秒',
+        diagram: 'rocketeer'
+      },
+      minigunner: {
+        id: 'minigunner',
+        name: '机枪手',
+        role: '弹幕扫射并击退尸潮',
+        color: '#60a5fa',
+        baseDmg: 22,
+        dmgScale: 1.25,
+        baseRate: 5.5,
+        ratePerLvl: 0.45,
+        baseCost: 480,
+        costScale: 1.36,
+        stat1Label: '伤害',
+        stat2Label: '射速/秒',
+        diagram: 'minigun'
+      },
+      tesla: {
+        id: 'tesla',
+        name: '特斯拉塔',
+        role: '连锁闪电命中 7 只丧尸并减速',
+        color: '#c084fc',
+        baseDmg: 56,
+        dmgScale: 1.26,
+        baseRate: 0.95,
+        ratePerLvl: 0.07,
+        chains: 7,
+        baseCost: 480,
+        costScale: 1.36,
+        stat1Label: '伤害',
+        stat2Label: '连锁',
+        diagram: 'tesla'
+      }
+    };
+
+    const UNLOCK_TIERS = [
+      { cost: 220, pair: ['flamer', 'sniper'] },
+      { cost: 850, pair: ['mortar', 'rocketeer'] },
+      { cost: 2600, pair: ['minigunner', 'tesla'] },
+      { cost: 7500, pair: null }, // remaining
+      { cost: 20000, pair: null },
+      { cost: 55000, pair: null }
+    ];
+
+    const CONTAINER_COLORS = [
+      ['#26455d', '#1c3549'],
+      ['#6e5628', '#54401c'],
+      ['#5b2b2b', '#441e1e'],
+      ['#2d4f3d', '#1f3b2c'],
+      ['#4b3459', '#382544'],
+      ['#664526', '#4d331b'],
+      ['#2d4b5e', '#1f3746']
+    ];
+
+    const ZONE_NAMES = ['港口', '码头', '大桥', '大坝', '要塞'];
+
+    // ===================== GAME STATE =====================
+    const SAVE_KEY = 'hold_the_wall_cn_v1';
+
+    function createInitialState() {
+      return {
+        coins: 50,
+        stage: 1, // 1 => 1-1, 2 => 1-2...
+        wallContainers: 4, // 4 * 2.5m = 10.0m
+        wallHp: 250,
+        wallMaxHp: 250,
+        clickLevel: 1,
+        trapsLevel: 0,
+        greedLevel: 0,
+        unlockStep: 0,
+        units: [
+          { id: 'rifleman', level: 1, cd: 0, recoil: 0 }
+        ],
+        speedMult: 1,
+        paused: false
+      };
+    }
+
+    let state = createInitialState();
+
+    // Transient battle state
+    const WORLD_WIDTH = 34; // meters right of wall
+    const WALL_WIDTH = 5.4; // container visual width in meters
+    const COL_WIDTH = 0.62; // zombie pile column width in meters
+    const NUM_COLS = 44;
+    const DELTA_MAX_SLOPE = 0.92; // max vertical rise per column (World War Z angle of repose!)
+
+    let zombies = [];
+    let projectiles = [];
+    let particles = [];
+    let beams = [];
+    let floatingTexts = [];
+    let napalmZones = [];
+    let colHeights = new Float32Array(NUM_COLS);
+    let craneDrop = null; // animated container drop when raising wall
+
+    let waveTotal = 42;
+    let waveSpawned = 0;
+    let waveKilled = 0;
+    let waveSpawnTimer = 0;
+    let waveBossSpawned = false;
+    let stageStatus = 'fighting'; // 'fighting' | 'cleared' | 'defeat'
+    let stageAutoTimer = 0;
+
+    let pointer = { down: false, wx: 10, wy: 2, fireCd: 0 };
+    let screenShake = 0;
+    let searchlightAngle = 0.72;
+    let wallWarningAlpha = 0;
+    let maxPileHeight = 0;
+
+    // Active skills cooldowns
+    const skills = {
+      napalm: { cd: 0, maxCd: 18 },
+      airstrike: { cd: 0, maxCd: 26 },
+      overdrive: { cd: 0, maxCd: 30, active: 0 }
+    };
+
+    // Pending unit choice modal
+    let pendingChoice = null;
+
+    // ===================== HELPERS & FORMULAS =====================
+    function fmtNum(n) {
+      if (n >= 1e12) return (n / 1e12).toFixed(2) + 'T';
+      if (n >= 1e9) return (n / 1e9).toFixed(2) + 'B';
+      if (n >= 1e6) return (n / 1e6).toFixed(2) + 'M';
+      if (n >= 1e4) return (n / 1e3).toFixed(1) + 'K';
+      return Math.floor(n).toLocaleString('zh-CN');
+    }
+
+    function getWallHeight() {
+      return state.wallContainers * 2.5;
+    }
+
+    function getStageLabel(stageNum) {
+      const zoneIdx = Math.min(ZONE_NAMES.length - 1, Math.floor((stageNum - 1) / 5));
+      const sub = ((stageNum - 1) % 5) + 1;
+      const tier = Math.floor((stageNum - 1) / 5) + 1;
+      return `${ZONE_NAMES[zoneIdx]} ${tier}-${sub}`;
+    }
+
+    function getCoinMultiplier() {
+      const wallBonus = 1 + (state.wallContainers - 4) * 0.12;
+      const greedBonus = 1 + state.greedLevel * 0.20;
+      return wallBonus * greedBonus;
+    }
+
+    function getUnitStats(u) {
+      const def = UNIT_DEFS[u.id];
+      const lvl = u.level;
+      const men = Math.min(6, 1 + Math.floor((lvl - 1) / 3));
+      const stars = Math.min(5, 1 + Math.floor((lvl - 1) / 5));
+      const dmg = def.baseDmg * Math.pow(def.dmgScale, lvl - 1);
+      const rate = def.baseRate + (lvl - 1) * def.ratePerLvl;
+      const cost = Math.round(def.baseCost * Math.pow(def.costScale, lvl - 1));
+      let dps = dmg * rate * (1 + (men - 1) * 0.18);
+      if (u.id === 'flamer') dps = dmg * (1 + (men - 1) * 0.22);
+      if (u.id === 'sniper') dps = dmg * rate * 2.4;
+      if (u.id === 'mortar' || u.id === 'rocketeer') dps = dmg * rate * 2.6;
+      if (u.id === 'tesla') dps = dmg * rate * 2.8;
+      return { dmg, rate, men, stars, cost, dps };
+    }
+
+    function getTotalDps() {
+      let sum = 0;
+      for (const u of state.units) sum += getUnitStats(u).dps;
+      if (state.trapsLevel > 0) sum += getTrapsDps() * 3;
+      return sum;
+    }
+
+    function getRaiseWallCost() {
+      return Math.round(120 * Math.pow(1.58, state.wallContainers - 4));
+    }
+
+    function getClickStats() {
+      const dmg = Math.round(22 * Math.pow(1.30, state.clickLevel - 1));
+      const radius = Math.min(3.4, 1.35 + (state.clickLevel - 1) * 0.14);
+      const cost = Math.round(40 * Math.pow(1.38, state.clickLevel - 1));
+      return { dmg, radius, cost };
+    }
+
+    function getTrapsDps() {
+      if (state.trapsLevel === 0) return 0;
+      return Math.round(14 * Math.pow(1.34, state.trapsLevel - 1));
+    }
+
+    function getTrapsCost() {
+      return Math.round(90 * Math.pow(1.48, state.trapsLevel));
+    }
+
+    function getGreedCost() {
+      return Math.round(100 * Math.pow(1.55, state.greedLevel));
+    }
+
+    function getRepairCost() {
+      return Math.round(55 * Math.pow(1.22, state.stage - 1));
+    }
+
+    function getAvailableUnlockTier() {
+      if (state.unlockStep >= UNLOCK_TIERS.length) return null;
+      const owned = new Set(state.units.map(u => u.id));
+      const remaining = Object.keys(UNIT_DEFS).filter(id => !owned.has(id));
+      if (remaining.length === 0) return null;
+      return { ...UNLOCK_TIERS[state.unlockStep], remaining };
+    }
+
+    // ===================== SAVE / LOAD =====================
+    function saveGame() {
+      try {
+        localStorage.setItem(SAVE_KEY, JSON.stringify({
+          coins: state.coins,
+          stage: state.stage,
+          wallContainers: state.wallContainers,
+          wallHp: state.wallHp,
+          wallMaxHp: state.wallMaxHp,
+          clickLevel: state.clickLevel,
+          trapsLevel: state.trapsLevel,
+          greedLevel: state.greedLevel,
+          unlockStep: state.unlockStep,
+          units: state.units.map(u => ({ id: u.id, level: u.level }))
+        }));
+      } catch (_) {}
+    }
+
+    function loadGame() {
+      try {
+        const raw = localStorage.getItem(SAVE_KEY);
+        if (!raw) return;
+        const d = JSON.parse(raw);
+        if (!d || typeof d.stage !== 'number') return;
+        state.coins = Math.max(0, Number(d.coins) || 0);
+        state.stage = Math.max(1, Number(d.stage) || 1);
+        state.wallContainers = Math.max(4, Number(d.wallContainers) || 4);
+        state.wallMaxHp = Math.max(250, Number(d.wallMaxHp) || (250 + (state.wallContainers - 4) * 140));
+        state.wallHp = Math.min(state.wallMaxHp, Math.max(1, Number(d.wallHp) || state.wallMaxHp));
+        state.clickLevel = Math.max(1, Number(d.clickLevel) || 1);
+        state.trapsLevel = Math.max(0, Number(d.trapsLevel) || 0);
+        state.greedLevel = Math.max(0, Number(d.greedLevel) || 0);
+        state.unlockStep = Math.max(0, Number(d.unlockStep) || 0);
+        if (Array.isArray(d.units) && d.units.length > 0) {
+          state.units = d.units
+            .filter(u => UNIT_DEFS[u.id])
+            .map(u => ({ id: u.id, level: Math.max(1, Number(u.level) || 1), cd: 0, recoil: 0 }));
+        }
+      } catch (_) {}
+    }
+
+    // ===================== WAVE SETUP =====================
+    function startStage(stageNum, fullHeal = false) {
+      state.stage = Math.max(1, stageNum);
+      if (fullHeal) {
+        state.wallHp = state.wallMaxHp;
+      } else {
+        state.wallHp = Math.min(state.wallMaxHp, state.wallHp + Math.round(state.wallMaxHp * 0.25));
+      }
+      zombies = [];
+      projectiles = [];
+      beams = [];
+      napalmZones = [];
+      pyramidPeak = 0;
+      pyramidBase = 0;
+      maxPileHeight = 0;
+
+      waveTotal = Math.round(45 + (state.stage - 1) * 18 + Math.min(240, Math.pow(state.stage - 1, 1.12) * 5));
+      waveSpawned = 0;
+      waveKilled = 0;
+      waveSpawnTimer = 0.25;
+      waveBossSpawned = false;
+      stageStatus = 'fighting';
+      stageAutoTimer = 0;
+
+      document.getElementById('stageBanner').classList.add('hidden');
+      document.getElementById('defeatBanner').classList.add('hidden');
+      document.getElementById('bossHud').classList.add('hidden');
+      saveGame();
+      syncUI();
+    }
+
+    function spawnZombie(forceType = null) {
+      const s = state.stage;
+      // Combined linear + exponential HP growth so zombies stay genuinely tough against high-DPS late builds
+      const linearFactor = 1 + (s - 1) * 0.18;
+      const hpScale = Math.pow(1.33, s - 1) * linearFactor;
+      const coinScale = Math.pow(1.18, s - 1);
+      const speedScale = 1 + Math.min(0.55, (s - 1) * 0.025);
+
+      let type = forceType;
+      if (!type) {
+        const r = Math.random();
+        if (s >= 3 && r < 0.16) type = 'climber';
+        else if (s >= 2 && r < 0.30) type = 'brute';
+        else if (r < 0.48) type = 'runner';
+        else type = 'walker';
+      }
+
+      const specs = {
+        walker:  { hp: 52,   speed: 2.45, dz: 0.44, radius: 0.34, reward: 5,   dmg: 5,  color: '#6ca965', shirt: '#334155', slopeBonus: 0 },
+        runner:  { hp: 34,   speed: 3.85, dz: 0.36, radius: 0.29, reward: 6,   dmg: 6,  color: '#86efac', shirt: '#475569', slopeBonus: 0.12 },
+        climber: { hp: 62,   speed: 3.05, dz: 0.42, radius: 0.32, reward: 10,  dmg: 7,  color: '#a78bfa', shirt: '#3b0764', slopeBonus: 0.38 },
+        brute:   { hp: 225,  speed: 1.75, dz: 0.68, radius: 0.48, reward: 26,  dmg: 14, color: '#eab308', shirt: '#713f12', slopeBonus: 0 },
+        boss:    { hp: 1250, speed: 1.35, dz: 1.10, radius: 0.78, reward: 160, dmg: 32, color: '#ef4444', shirt: '#450a0a', slopeBonus: 0.25 }
+      }[type];
+
+      const maxHp = Math.round(specs.hp * hpScale * (0.9 + Math.random() * 0.22));
+      const visRight = getVisibleRightX();
+      const spd = specs.speed * speedScale * (0.9 + Math.random() * 0.22);
+      zombies.push({
+        id: Math.random(),
+        type,
+        x: visRight + 0.6 + Math.random() * 1.6,
+        y: 0,
+        vx: -spd,
+        vy: 0,
+        speed: spd,
+        dz: specs.dz,
+        radius: specs.radius,
+        hp: maxHp,
+        maxHp,
+        reward: Math.max(2, Math.round(specs.reward * coinScale)),
+        dmg: specs.dmg * Math.pow(1.14, s - 1),
+        color: specs.color,
+        shirt: specs.shirt,
+        slopeBonus: specs.slopeBonus,
+        inPile: false,
+        isSurface: true,
+        fillX: Math.pow(Math.random(), 1.35),
+        fillY: Math.random() * 0.92,
+        burnTimer: 0,
+        burnDps: 0,
+        slowTimer: 0,
+        hitFlash: 0,
+        phase: Math.random() * Math.PI * 2,
+        attackCd: 0
+      });
+    }
+
+    // ===================== DAMAGE & EFFECTS =====================
+    function spawnParticles(wx, wy, color, count = 6, speed = 4, gravity = 14) {
+      for (let i = 0; i < count; i++) {
+        const ang = Math.random() * Math.PI * 2;
+        const spd = speed * (0.35 + Math.random() * 0.85);
+        particles.push({
+          x: wx, y: wy,
+          vx: Math.cos(ang) * spd,
+          vy: Math.sin(ang) * spd + speed * 0.35,
+          size: 0.12 + Math.random() * 0.16,
+          color,
+          life: 0.28 + Math.random() * 0.36,
+          maxLife: 0.64,
+          gravity
+        });
+      }
+    }
+
+    function addFloatingText(wx, wy, text, color = '#fbbf24', big = false) {
+      if (floatingTexts.length > 48) floatingTexts.shift();
+      floatingTexts.push({
+        x: wx + (Math.random() - 0.5) * 0.5,
+        y: wy + 0.4,
+        vy: 2.2,
+        text,
+        color,
+        big,
+        life: 0.85,
+        maxLife: 0.85
+      });
+    }
+
+    function damageZombie(z, amount, opts = {}) {
+      if (z.hp <= 0) return false;
+      z.hp -= amount;
+      z.hitFlash = 0.11;
+      if (opts.burnDps) {
+        z.burnTimer = Math.max(z.burnTimer, opts.burnDur || 2.5);
+        z.burnDps = Math.max(z.burnDps, opts.burnDps);
+      }
+      if (opts.slow) {
+        z.slowTimer = Math.max(z.slowTimer, opts.slow);
+      }
+      if (opts.knockX) {
+        const stageResist = 1 / (1 + (state.stage - 1) * 0.08);
+        const typeMult = z.type === 'boss' ? 0.12 : z.type === 'brute' ? 0.35 : 0.72;
+        const kb = Math.min(1.6, opts.knockX * typeMult * stageResist);
+        z.x = Math.min(getVisibleRightX() - 0.4, z.x + kb);
+      }
+      if (opts.knockY && z.y > 0.3) {
+        z.vy += opts.knockY;
+      }
+
+      if (z.hp <= 0) {
+        waveKilled++;
+        const earned = Math.max(1, Math.round(z.reward * getCoinMultiplier()));
+        state.coins += earned;
+        sfx.play('coin');
+        spawnParticles(z.x, z.y + z.radius, z.color, z.type === 'boss' ? 24 : 7, z.type === 'boss' ? 7 : 4.5);
+        if (z.type === 'brute' || z.type === 'boss' || Math.random() < 0.38) {
+          addFloatingText(z.x, z.y + z.radius, `+${earned} 🪙`, z.type === 'boss' ? '#fde047' : '#fbbf24', z.type === 'boss' || z.type === 'brute');
+        }
+        return true;
+      }
+      return false;
+    }
+
+    function explodeAt(wx, wy, radius, dmg, color = '#f97316', knock = 1.6) {
+      sfx.play('boom');
+      screenShake = Math.min(10, screenShake + (radius > 3.2 ? 5.5 : 3));
+      spawnParticles(wx, wy, color, 16, 7.5, 11);
+      spawnParticles(wx, wy, '#fef08a', 8, 5, 6);
+      beams.push({ type: 'ring', x: wx, y: wy, r: radius, color, life: 0.28, maxLife: 0.28 });
+
+      for (let i = 0; i < zombies.length; i++) {
+        const z = zombies[i];
+        if (z.hp <= 0) continue;
+        const dx = z.x - wx;
+        const dy = (z.y + z.radius) - wy;
+        const dist = Math.hypot(dx, dy);
+        if (dist <= radius + z.radius) {
+          const falloff = 1 - (dist / (radius + z.radius + 0.5)) * 0.35;
+          damageZombie(z, dmg * falloff, {
+            knockX: knock * (0.4 + Math.random() * 0.6),
+            knockY: 1.5
+          });
+        }
+      }
+    }
+
+    // ===================== COMBAT & UNIT AI =====================
+    function getUnitMountPos(index) {
+      const wallH = getWallHeight();
+      const spread = Math.min(4.2, Math.max(1.2, state.units.length * 0.8));
+      const offset = state.units.length === 1 ? -0.8 : -0.6 - (index / Math.max(1, state.units.length - 1)) * spread;
+      return { x: offset, y: wallH + 0.72 };
+    }
+
+    function pickHighestThreat(maxX = Infinity) {
+      const limitX = Math.min(maxX, getVisibleRightX() - 0.45);
+      let best = null;
+      let bestScore = -1e9;
+      for (let i = 0; i < zombies.length; i++) {
+        const z = zombies[i];
+        if (z.hp <= 0 || z.x > limitX) continue;
+        const score = z.y * 2.8 - z.x * 0.9 + (z.type === 'boss' ? 4 : 0);
+        if (score > bestScore) {
+          bestScore = score;
+          best = z;
+        }
+      }
+      return best;
+    }
+
+    function pickDensestCluster(minX = 4, maxX = Infinity) {
+      const limitX = Math.min(maxX, getVisibleRightX() - 0.65);
+      const span = Math.max(4, limitX);
+      const BINS = 24;
+      const binW = span / BINS;
+      const counts = new Float32Array(BINS);
+      for (let i = 0; i < zombies.length; i++) {
+        const z = zombies[i];
+        if (z.hp <= 0 || z.x < minX || z.x > limitX) continue;
+        const b = Math.min(BINS - 1, Math.max(0, Math.floor(z.x / binW)));
+        counts[b] += (z.type === 'boss' ? 5 : z.type === 'brute' ? 2.5 : 1);
+      }
+      let bestBin = -1;
+      let bestScore = 0;
+      for (let b = 0; b < BINS; b++) {
+        const windowSum = (counts[b - 1] || 0) + counts[b] * 1.4 + (counts[b + 1] || 0);
+        if (windowSum > bestScore) {
+          bestScore = windowSum;
+          bestBin = b;
+        }
+      }
+      if (bestBin < 0) return pickHighestThreat(limitX);
+      const cx = (bestBin + 0.5) * binW;
+      return { x: cx, y: Math.max(0.4, getPyramidSurfaceY(cx) * 0.75) };
+    }
+
+    function fireUnit(u, idx) {
+      const stats = getUnitStats(u);
+      const def = UNIT_DEFS[u.id];
+      const pos = getUnitMountPos(idx);
+      const overdrive = skills.overdrive.active > 0;
+      const dmgMult = overdrive ? 1.25 : 1;
+      const visRight = getVisibleRightX();
+
+      if (u.id === 'rifleman' || u.id === 'minigunner') {
+        const target = pickHighestThreat(visRight - 0.45);
+        if (!target) return false;
+        const spreadX = (Math.random() - 0.5) * (u.id === 'minigunner' ? 0.9 : 0.4);
+        const spreadY = (Math.random() - 0.5) * 0.45;
+        const tx = target.x + spreadX;
+        const ty = target.y + target.radius + spreadY;
+        const dmg = stats.dmg * (1 + (stats.men - 1) * 0.18) * dmgMult;
+
+        damageZombie(target, dmg, { knockX: u.id === 'minigunner' ? 0.42 : 0.16 });
+        beams.push({
+          type: 'tracer',
+          x1: pos.x + 0.45, y1: pos.y,
+          x2: tx, y2: ty,
+          color: overdrive ? '#fde047' : (u.id === 'minigunner' ? '#60a5fa' : '#fef3c7'),
+          width: u.id === 'minigunner' ? 2.2 : 1.6,
+          life: 0.09, maxLife: 0.09
+        });
+        spawnParticles(tx, ty, '#fde68a', 2, 2.5, 10);
+        sfx.play(u.id === 'minigunner' ? 'minigun' : 'shot');
+        u.recoil = 1;
+        return true;
+      }
+
+      if (u.id === 'flamer') {
+        const range = def.range + (u.level - 1) * 0.12;
+        const wallH = getWallHeight();
+        let hitAny = false;
+        const tickDmg = (stats.dmg / stats.rate) * (1 + (stats.men - 1) * 0.22) * dmgMult;
+        for (let i = 0; i < zombies.length; i++) {
+          const z = zombies[i];
+          if (z.hp <= 0) continue;
+          if (z.x <= range) {
+            hitAny = true;
+            damageZombie(z, tickDmg, { burnDps: stats.dmg * 0.25, burnDur: 2.2 });
+          }
+        }
+        if (hitAny) {
+          const coneEndX = Math.min(range, 3.8);
+          const coneEndY = Math.max(0.5, Math.min(wallH - 1, maxPileHeight * 0.72));
+          beams.push({
+            type: 'flame',
+            x1: pos.x + 0.5, y1: pos.y - 0.1,
+            x2: coneEndX, y2: coneEndY,
+            life: 0.19, maxLife: 0.19
+          });
+          for (let k = 0; k < 3; k++) {
+            const t = 0.25 + Math.random() * 0.75;
+            spawnParticles(
+              pos.x + 0.5 + (coneEndX - pos.x) * t + (Math.random() - 0.5) * 0.7,
+              pos.y + (coneEndY - pos.y) * t + (Math.random() - 0.5) * 0.7,
+              Math.random() < 0.5 ? '#fb923c' : '#fde047',
+              1, 1.8, -3
+            );
+          }
+          u.recoil = 0.4;
+          return true;
+        }
+        return false;
+      }
+
+      if (u.id === 'sniper') {
+        const target = pickHighestThreat(visRight - 0.45);
+        if (!target) return false;
+        const x1 = pos.x + 0.6, y1 = pos.y;
+        const dx = target.x - x1;
+        const dy = (target.y + target.radius) - y1;
+        const len = Math.hypot(dx, dy) || 1;
+        const ux = dx / len, uy = dy / len;
+        const maxLen = Math.hypot(visRight - x1, y1) + 2;
+
+        // Collect all visible zombies intersected by the piercing ray
+        const hits = [];
+        for (let i = 0; i < zombies.length; i++) {
+          const z = zombies[i];
+          if (z.hp <= 0 || z.x > visRight) continue;
+          const zx = z.x - x1;
+          const zy = (z.y + z.radius) - y1;
+          const proj = zx * ux + zy * uy;
+          if (proj < 0 || proj > maxLen) continue;
+          const perp = Math.abs(zx * (-uy) + zy * ux);
+          if (perp <= z.radius + 0.52) {
+            hits.push({ z, proj });
+          }
+        }
+        hits.sort((a, b) => a.proj - b.proj);
+        const maxPierce = def.pierce + Math.floor((u.level - 1) / 3);
+        const dmg = stats.dmg * (1 + (stats.men - 1) * 0.22) * dmgMult;
+        let lastProj = len;
+        for (let i = 0; i < Math.min(maxPierce, hits.length); i++) {
+          damageZombie(hits[i].z, dmg, { knockX: 0.35 });
+          lastProj = Math.max(lastProj, hits[i].proj);
+        }
+        beams.push({
+          type: 'sniper',
+          x1, y1,
+          x2: Math.min(visRight, x1 + ux * (lastProj + 1.2)),
+          y2: Math.max(0, y1 + uy * (lastProj + 1.2)),
+          color: overdrive ? '#fde047' : '#bef264',
+          life: 0.26, maxLife: 0.26
+        });
+        sfx.play('sniper');
+        u.recoil = 1;
+        return true;
+      }
+
+      if (u.id === 'mortar' || u.id === 'rocketeer') {
+        const target = u.id === 'mortar'
+          ? pickDensestCluster(Math.min(5.0, visRight * 0.3), visRight - 0.8)
+          : pickDensestCluster(0.5, visRight - 0.8);
+        if (!target) return false;
+        const tx = target.x + (Math.random() - 0.5) * 1.1;
+        const ty = Math.max(0.2, target.y);
+        const flightTime = u.id === 'mortar' ? 0.92 : 0.65;
+        const gravity = u.id === 'mortar' ? 28 : 14;
+        const vx = (tx - pos.x) / flightTime;
+        const vy = (ty - pos.y + 0.5 * gravity * flightTime * flightTime) / flightTime;
+        projectiles.push({
+          kind: u.id,
+          x: pos.x + 0.4,
+          y: pos.y + 0.2,
+          vx, vy, gravity,
+          dmg: stats.dmg * (1 + (stats.men - 1) * 0.2) * dmgMult,
+          radius: def.blastRadius + (u.level - 1) * 0.08,
+          knock: u.id === 'rocketeer' ? 2.6 : 1.4,
+          color: def.color,
+          life: flightTime + 0.4,
+          targetY: ty
+        });
+        sfx.play('shot');
+        u.recoil = 1;
+        return true;
+      }
+
+      if (u.id === 'tesla') {
+        const first = pickHighestThreat(Math.min(20, visRight - 0.45));
+        if (!first) return false;
+        const maxChains = def.chains + Math.floor((u.level - 1) / 3);
+        const hitSet = new Set([first]);
+        const points = [{ x: pos.x + 0.3, y: pos.y + 0.4 }, { x: first.x, y: first.y + first.radius }];
+        const dmg = stats.dmg * (1 + (stats.men - 1) * 0.2) * dmgMult;
+        damageZombie(first, dmg, { slow: 2.2 });
+
+        let curr = first;
+        for (let k = 1; k < maxChains; k++) {
+          let next = null, bestD = 5.2;
+          for (let i = 0; i < zombies.length; i++) {
+            const z = zombies[i];
+            if (z.hp <= 0 || z.x > visRight || hitSet.has(z)) continue;
+            const d = Math.hypot(z.x - curr.x, z.y - curr.y);
+            if (d < bestD) { bestD = d; next = z; }
+          }
+          if (!next) break;
+          hitSet.add(next);
+          damageZombie(next, dmg * Math.pow(0.92, k), { slow: 2.2 });
+          points.push({ x: next.x, y: next.y + next.radius });
+          curr = next;
+        }
+        beams.push({ type: 'lightning', points, life: 0.22, maxLife: 0.22 });
+        sfx.play('zap');
+        u.recoil = 0.6;
+        return true;
+      }
+
+      return false;
+    }
+
+    function fireManualClick(wx, wy) {
+      if (stageStatus !== 'fighting' || state.paused) return;
+      const stats = getClickStats();
+      const wallH = getWallHeight();
+      const originX = -0.4;
+      const originY = wallH + 0.85;
+      const tx = Math.max(0.2, Math.min(getVisibleRightX(), wx));
+      const ty = Math.max(0.1, Math.min(wallH + 6, wy));
+
+      beams.push({
+        type: 'tracer',
+        x1: originX, y1: originY,
+        x2: tx, y2: ty,
+        color: '#fbbf24',
+        width: 2.8,
+        life: 0.11, maxLife: 0.11
+      });
+      beams.push({
+        type: 'ring',
+        x: tx, y: ty,
+        r: stats.radius,
+        color: '#fbbf24',
+        life: 0.2, maxLife: 0.2
+      });
+      spawnParticles(tx, ty, '#fbbf24', 7, 4.5, 11);
+      sfx.play('clickshot');
+
+      for (let i = 0; i < zombies.length; i++) {
+        const z = zombies[i];
+        if (z.hp <= 0) continue;
+        const d = Math.hypot(z.x - tx, (z.y + z.radius) - ty);
+        if (d <= stats.radius + z.radius) {
+          damageZombie(z, stats.dmg, { knockX: 0.9, knockY: 0.8 });
+        }
+      }
+    }
+
+    // ===================== TACTICAL SKILLS =====================
+    function activateSkill(name) {
+      if (stageStatus !== 'fighting' || state.paused) return;
+      const sk = skills[name];
+      if (!sk || sk.cd > 0) return;
+      sk.cd = sk.maxCd;
+
+      if (name === 'napalm') {
+        const wallH = getWallHeight();
+        napalmZones.push({ xMin: 0, xMax: 6.2, life: 5.5, dps: Math.max(60, getTotalDps() * 0.95) });
+        explodeAt(1.8, Math.min(wallH - 1, Math.max(1.2, maxPileHeight * 0.7)), 4.0, Math.max(85, getTotalDps() * 1.4), '#f97316', 2.4);
+        addFloatingText(2.5, Math.max(2, maxPileHeight), '🔥 凝固汽油弹！', '#fb923c', true);
+      } else if (name === 'airstrike') {
+        const dmg = Math.max(130, getTotalDps() * 2.4);
+        const visRight = getVisibleRightX();
+        const span = Math.max(8, visRight - 3.2);
+        for (let i = 0; i < 6; i++) {
+          const bx = 2.0 + (i / 5) * span;
+          projectiles.push({
+            kind: 'bomb',
+            x: bx - 3.2,
+            y: getWallHeight() + 10 + i * 1.6,
+            vx: 5.2,
+            vy: -15,
+            gravity: 22,
+            dmg,
+            radius: 4.2,
+            knock: 3.0,
+            color: '#ef4444',
+            life: 2.5,
+            targetY: 0.3
+          });
+        }
+        addFloatingText(visRight * 0.48, getWallHeight() * 0.7, '✈️ 空袭！', '#f87171', true);
+      } else if (name === 'overdrive') {
+        skills.overdrive.active = 8.0;
+        sfx.play('upgrade');
+        addFloatingText(0.8, getWallHeight() + 1.5, '⚡ 超频 2.2×！', '#38bdf8', true);
+      }
+      syncSkillsUI();
+    }
+
+    // ===================== ZOMBIE PYRAMID PHYSICS =====================
+    // Guaranteed triangular World War Z pyramid braced strictly against x = 0!
+    // Mathematically impossible to form detached totem poles on the right; ALL zombie types climb the slope!
+    const PYRAMID_SLOPE = 1.48; // ~56 deg ramp right up the shipping containers
+    let pyramidPeak = 0;
+    let pyramidBase = 0;
+
+    function getPyramidSurfaceY(x) {
+      if (pyramidPeak <= 0.05 || x < 0 || x >= pyramidBase) return 0;
+      return Math.max(0, pyramidPeak - PYRAMID_SLOPE * x);
+    }
+
+    function updateZombies(dt) {
+      const wallH = getWallHeight();
+      const visRight = getVisibleRightX();
+      const trapsDps = getTrapsDps();
+
+      // 1. Compute total zombie mass currently in the wall pyramid zone
+      const pileCaptureX = Math.max(2.6, pyramidBase + 1.4);
+      let pileVolume = 0;
+      for (let i = 0; i < zombies.length; i++) {
+        const z = zombies[i];
+        if (z.hp > 0 && z.x <= pileCaptureX) {
+          pileVolume += z.dz * 0.62;
+        }
+      }
+
+      // Area of right triangle with slope S is H^2 / (2S) => H = sqrt(2 * S * Volume)
+      const targetPeak = pileVolume > 0.05
+        ? Math.min(wallH + 0.15, Math.sqrt(2 * PYRAMID_SLOPE * pileVolume))
+        : 0;
+      const rate = targetPeak > pyramidPeak ? 5.5 : 8.5;
+      pyramidPeak += (targetPeak - pyramidPeak) * Math.min(1, dt * rate);
+      if (pyramidPeak < 0.05) pyramidPeak = 0;
+      pyramidBase = Math.min(visRight * 0.72, pyramidPeak / PYRAMID_SLOPE);
+
+      let actualHighestY = 0;
+      const nowMs = performance.now();
+
+      // 2. Move every zombie: sprint across ground on the right, then climb UP the pyramid against our wall!
+      for (let i = 0; i < zombies.length; i++) {
+        const z = zombies[i];
+        if (z.hp <= 0) continue;
+
+        const slowMult = z.slowTimer > 0 ? 0.52 : 1;
+        if (z.slowTimer > 0) z.slowTimer = Math.max(0, z.slowTimer - dt);
+        if (z.hitFlash > 0) z.hitFlash = Math.max(0, z.hitFlash - dt);
+
+        // Burn DoT
+        if (z.burnTimer > 0) {
+          z.burnTimer -= dt;
+          if (damageZombie(z, z.burnDps * dt)) continue;
+          if (Math.random() < dt * 5) spawnParticles(z.x, z.y + z.radius, '#fb923c', 1, 1.4, -3);
+        }
+
+        // Napalm zones
+        for (let n = 0; n < napalmZones.length; n++) {
+          const nz = napalmZones[n];
+          if (z.x >= nz.xMin && z.x <= nz.xMax) {
+            if (damageZombie(z, nz.dps * dt)) break;
+          }
+        }
+        if (z.hp <= 0) continue;
+
+        // Wall electric traps along the wall face
+        if (trapsDps > 0 && z.x <= 1.25) {
+          z.slowTimer = Math.max(z.slowTimer, 0.35);
+          if (damageZombie(z, trapsDps * dt)) continue;
+          if (Math.random() < dt * 4) spawnParticles(0.25, z.y + z.radius, '#c084fc', 1, 2.2, 4);
+        }
+
+        const atFoot = z.x <= pyramidBase + 0.45;
+
+        if (!atFoot) {
+          // Open-ground march: run straight toward the pyramid foot at y = 0
+          z.inPile = false;
+          z.isSurface = true;
+          z.x = Math.max(0.28, z.x - z.speed * slowMult * dt);
+          if (z.y > 0.05) {
+            z.vy -= 22 * dt;
+            z.y = Math.max(0, z.y + z.vy * dt);
+            if (z.y === 0) z.vy = 0;
+          } else {
+            z.y = 0;
+            z.vy = 0;
+          }
+          continue;
+        }
+
+        // Inside the World War Z pyramid!
+        z.inPile = true;
+        const surfY = getPyramidSurfaceY(z.x);
+        const jitterX = Math.sin(z.phase + nowMs * 0.006) * 0.28;
+
+        if (z.isSurface) {
+          // Scramble UP the exposed slope right toward the top of our wall!
+          const climbHorizSpeed = z.speed * (0.68 + z.slopeBonus * 0.5) * slowMult;
+          z.x = Math.max(0.3, z.x - climbHorizSpeed * dt + jitterX * dt);
+
+          const targetY = Math.min(wallH - 0.15, getPyramidSurfaceY(z.x));
+          if (z.y < targetY) {
+            z.y = Math.min(targetY, z.y + (3.4 + z.speed * 0.9) * slowMult * dt);
+            z.vy = 0;
+          } else if (z.y > targetY + 0.12) {
+            z.vy -= 22 * dt;
+            z.y = Math.max(targetY, z.y + z.vy * dt);
+            if (z.y <= targetY) z.vy = 0;
+          } else {
+            z.y = targetY;
+            z.vy = 0;
+          }
+
+          // When a climber reaches the tip of a growing pyramid (below wall top),
+          // some settle into the supporting body so fresh waves keep climbing over their shoulders!
+          if (z.x <= 0.55 && pyramidPeak < wallH - 0.9 && z.type !== 'boss' && z.type !== 'climber') {
+            if (Math.random() < dt * 1.6) {
+              z.isSurface = false;
+              z.fillX = Math.pow(Math.random(), 1.35);
+              z.fillY = Math.random() * 0.88;
+            }
+          }
+        } else {
+          // Supporting interior zombie inside the triangle
+          const targetX = Math.max(0.3, z.fillX * Math.max(0.4, pyramidBase - 0.35));
+          const dx = targetX - z.x;
+          z.x = Math.max(0.3, z.x + Math.sign(dx) * Math.min(Math.abs(dx), 2.0 * dt) + jitterX * dt);
+
+          const localSurf = Math.min(wallH - 0.15, getPyramidSurfaceY(z.x));
+          const targetY = localSurf * z.fillY;
+          if (z.y < targetY) {
+            z.y = Math.min(targetY, z.y + 3.0 * dt);
+            z.vy = 0;
+          } else if (z.y > localSurf + 0.1) {
+            z.vy -= 22 * dt;
+            z.y = Math.max(targetY, z.y + z.vy * dt);
+            if (z.y <= targetY) z.vy = 0;
+          } else {
+            z.y += (targetY - z.y) * Math.min(1, dt * 4);
+          }
+
+          // If the pyramid reaches the parapet, surge back to surface to storm the wall!
+          if (pyramidPeak >= wallH - 1.2 && Math.random() < dt * 0.9) {
+            z.isSurface = true;
+          }
+        }
+
+        if (z.x <= 2.5 && z.y + z.radius * 2 > actualHighestY) {
+          actualHighestY = z.y + z.radius * 2;
+        }
+
+        // Attack wall parapet when reaching the top of the wall!
+        if (z.x <= 1.35 && z.y >= wallH - 1.15) {
+          z.attackCd -= dt;
+          if (z.attackCd <= 0) {
+            z.attackCd = 0.85;
+            state.wallHp = Math.max(0, state.wallHp - z.dmg);
+            wallWarningAlpha = 0.85;
+            screenShake = Math.max(screenShake, 2.5);
+            spawnParticles(0.1, wallH - 0.3, '#ef4444', 4, 3, 10);
+            if (state.wallHp <= 0 && stageStatus === 'fighting') {
+              triggerDefeat();
+            }
+          }
+        }
+      }
+
+      // Remove dead zombies
+      zombies = zombies.filter(z => z.hp > 0);
+      maxPileHeight = maxPileHeight * 0.8 + Math.min(wallH, Math.max(pyramidPeak, actualHighestY)) * 0.2;
+    }
+
+    function triggerDefeat() {
+      stageStatus = 'defeat';
+      document.getElementById('defeatBanner').classList.remove('hidden');
+      document.getElementById('prevStageBtn').classList.toggle('hidden', state.stage <= 1);
+      saveGame();
+    }
+
+    function triggerStageClear() {
+      stageStatus = 'cleared';
+      const bonus = Math.round((75 + state.stage * 45) * Math.pow(1.18, state.stage - 1) * getCoinMultiplier());
+      state.coins += bonus;
+      sfx.play('upgrade');
+      document.getElementById('stageBannerTitle').textContent = `${getStageLabel(state.stage)} 波已击退！`;
+      document.getElementById('stageBannerSub').textContent = `防守奖励：+${fmtNum(bonus)} 🪙`;
+      document.getElementById('stageBanner').classList.remove('hidden');
+      stageAutoTimer = 3.2;
+      saveGame();
+      syncUI();
+    }
+
+    // ===================== MAIN SIMULATION TICK =====================
+    function step(dt) {
+      if (state.paused) return;
+      const simDt = dt * state.speedMult;
+
+      // Searchlight & visual timers
+      searchlightAngle = 0.58 + Math.sin(performance.now() * 0.00055) * 0.28;
+      if (screenShake > 0) screenShake = Math.max(0, screenShake - dt * 18);
+      if (wallWarningAlpha > 0) wallWarningAlpha = Math.max(0, wallWarningAlpha - dt * 1.8);
+
+      // Crane drop animation
+      if (craneDrop) {
+        craneDrop.y -= 11 * dt;
+        if (craneDrop.y <= craneDrop.targetY) {
+          sfx.play('crane');
+          screenShake = Math.max(screenShake, 4.5);
+          spawnParticles(-WALL_WIDTH * 0.5, craneDrop.targetY, '#94a3b8', 12, 4.5, 10);
+          craneDrop = null;
+        }
+      }
+
+      // Cooldowns
+      for (const k of Object.keys(skills)) {
+        if (skills[k].cd > 0) skills[k].cd = Math.max(0, skills[k].cd - simDt);
+      }
+      if (skills.overdrive.active > 0) {
+        skills.overdrive.active = Math.max(0, skills.overdrive.active - simDt);
+      }
+
+      // Napalm zones
+      for (let i = napalmZones.length - 1; i >= 0; i--) {
+        const nz = napalmZones[i];
+        nz.life -= simDt;
+        if (Math.random() < simDt * 18) {
+          const fx = nz.xMin + Math.random() * (nz.xMax - nz.xMin);
+          spawnParticles(fx, Math.min(getWallHeight(), getPyramidSurfaceY(fx) * Math.random() + 0.3), Math.random() < 0.5 ? '#f97316' : '#fde047', 1, 2.4, -4);
+        }
+        if (nz.life <= 0) napalmZones.splice(i, 1);
+      }
+
+      // Manual hold-to-fire clicker
+      if (pointer.fireCd > 0) pointer.fireCd -= dt;
+      if (pointer.down && pointer.fireCd <= 0 && stageStatus === 'fighting') {
+        fireManualClick(pointer.wx, pointer.wy);
+        pointer.fireCd = 0.14;
+      }
+
+      if (stageStatus === 'fighting') {
+        // Spawning wave
+        if (waveSpawned < waveTotal) {
+          waveSpawnTimer -= simDt;
+          if (waveSpawnTimer <= 0) {
+            const batch = Math.min(
+              waveTotal - waveSpawned,
+              1 + Math.floor(state.stage * 0.45) + (waveSpawned > waveTotal * 0.55 ? 2 : 0)
+            );
+            for (let b = 0; b < batch; b++) {
+              spawnZombie();
+              waveSpawned++;
+            }
+            const baseInterval = Math.max(0.18, 0.72 - state.stage * 0.032);
+            waveSpawnTimer = baseInterval * (0.75 + Math.random() * 0.5);
+          }
+        } else if (!waveBossSpawned && state.stage >= 3 && state.stage % 2 === 1) {
+          waveBossSpawned = true;
+          spawnZombie('boss');
+          addFloatingText(getVisibleRightX() * 0.62, 3.5, '💀 本波 BOSS！', '#ef4444', true);
+        }
+
+        // Unit firing
+        const rateMult = skills.overdrive.active > 0 ? 2.2 : 1;
+        for (let i = 0; i < state.units.length; i++) {
+          const u = state.units[i];
+          if (u.recoil > 0) u.recoil = Math.max(0, u.recoil - dt * 6);
+          u.cd -= simDt * rateMult;
+          if (u.cd <= 0 && zombies.length > 0) {
+            const fired = fireUnit(u, i);
+            const stats = getUnitStats(u);
+            u.cd = fired ? (1 / stats.rate) : 0.12;
+          }
+        }
+
+        // Update zombies & pyramid physics
+        updateZombies(simDt);
+
+        // Check victory
+        if (waveSpawned >= waveTotal && (waveBossSpawned || !(state.stage >= 3 && state.stage % 2 === 1)) && zombies.length === 0) {
+          triggerStageClear();
+        }
+      } else if (stageStatus === 'cleared') {
+        stageAutoTimer -= dt;
+        if (stageAutoTimer <= 0) {
+          startStage(state.stage + 1);
+        }
+      }
+
+      // Projectiles
+      for (let i = projectiles.length - 1; i >= 0; i--) {
+        const p = projectiles[i];
+        p.vy -= p.gravity * simDt;
+        p.x += p.vx * simDt;
+        p.y += p.vy * simDt;
+        p.life -= simDt;
+
+        if (Math.random() < simDt * 35) {
+          particles.push({
+            x: p.x, y: p.y, vx: (Math.random() - 0.5) * 0.6, vy: 0.4,
+            size: 0.16, color: p.kind === 'rocketeer' ? '#fb923c' : '#94a3b8',
+            life: 0.25, maxLife: 0.25, gravity: -1
+          });
+        }
+
+        const surfaceY = Math.max(0.15, getPyramidSurfaceY(p.x));
+        if (p.y <= surfaceY || p.life <= 0) {
+          explodeAt(Math.max(0.4, p.x), Math.max(0.25, p.y), p.radius, p.dmg, p.color, p.knock);
+          projectiles.splice(i, 1);
+        }
+      }
+
+      // Beams
+      for (let i = beams.length - 1; i >= 0; i--) {
+        beams[i].life -= dt;
+        if (beams[i].life <= 0) beams.splice(i, 1);
+      }
+
+      // Particles
+      for (let i = particles.length - 1; i >= 0; i--) {
+        const pt = particles[i];
+        pt.vy -= pt.gravity * dt;
+        pt.x += pt.vx * dt;
+        pt.y += pt.vy * dt;
+        if (pt.y < 0) { pt.y = 0; pt.vy *= -0.3; pt.vx *= 0.6; }
+        pt.life -= dt;
+        if (pt.life <= 0) particles.splice(i, 1);
+      }
+
+      // Floating texts
+      for (let i = floatingTexts.length - 1; i >= 0; i--) {
+        const ft = floatingTexts[i];
+        ft.y += ft.vy * dt;
+        ft.life -= dt;
+        if (ft.life <= 0) floatingTexts.splice(i, 1);
+      }
+    }
+
+    // ===================== CANVAS RENDERER =====================
+    const canvas = document.getElementById('gameCanvas');
+    const ctx = canvas.getContext('2d');
+    let view = { w: 800, h: 480, scale: 18, originX: 120, groundY: 430 };
+
+    function resizeCanvas() {
+      const rect = canvas.parentElement.getBoundingClientRect();
+      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+      canvas.width = Math.max(1, Math.floor(rect.width * dpr));
+      canvas.height = Math.max(1, Math.floor(rect.height * dpr));
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      view.w = rect.width;
+      view.h = rect.height;
+      updateCamera();
+    }
+
+    function updateCamera() {
+      const wallH = getWallHeight();
+      const desiredTopMeters = Math.max(14.5, wallH + Math.max(4.8, wallH * 0.16));
+      const scaleY = (view.h * 0.84) / desiredTopMeters;
+      const isNarrow = view.w < 540;
+      const scaleX = isNarrow
+        ? (view.w * 0.96) / (WALL_WIDTH + 19.5)
+        : (view.w * 0.94) / (WALL_WIDTH + 25);
+      view.scale = Math.max(3.2, Math.min(scaleY, isNarrow ? scaleX : scaleX * 1.35));
+      const wallPxMin = isNarrow ? 58 : 74;
+      view.originX = Math.max(wallPxMin + 14, view.w * 0.18, (WALL_WIDTH + (isNarrow ? 1.5 : 2.3)) * view.scale);
+      view.groundY = view.h - Math.max(26, view.h * 0.085);
+    }
+
+    function wxToPx(wx) { return view.originX + wx * view.scale; }
+    function wyToPy(wy) { return view.groundY - wy * view.scale; }
+    function pxToWx(px) { return (px - view.originX) / view.scale; }
+    function pyToWy(py) { return (view.groundY - py) / view.scale; }
+    function getVisibleRightX() { return Math.max(12, pxToWx(view.w)); }
+    function getWallDrawWidthPx() { return Math.max(WALL_WIDTH * view.scale, view.w < 540 ? 52 : 68); }
+
+    function drawBackground() {
+      // Deep atmospheric harbor night sky
+      const sky = ctx.createLinearGradient(0, 0, 0, view.groundY);
+      sky.addColorStop(0, '#070d16');
+      sky.addColorStop(0.55, '#0f1c2b');
+      sky.addColorStop(1, '#1a2d3d');
+      ctx.fillStyle = sky;
+      ctx.fillRect(0, 0, view.w, view.h);
+
+      // Subtle stars
+      ctx.fillStyle = 'rgba(226, 232, 240, 0.35)';
+      for (let i = 0; i < 28; i++) {
+        const sx = ((i * 197.3) % 1) * view.w;
+        const sy = ((i * 83.7) % 0.48) * view.groundY;
+        ctx.fillRect(sx, sy, (i % 3 === 0) ? 2 : 1.3, (i % 3 === 0) ? 2 : 1.3);
+      }
+
+      // Distant hills & harbor skyline
+      ctx.fillStyle = '#0d1924';
+      ctx.beginPath();
+      ctx.moveTo(0, view.groundY);
+      ctx.lineTo(view.w * 0.35, view.groundY - view.h * 0.09);
+      ctx.lineTo(view.w * 0.62, view.groundY - view.h * 0.05);
+      ctx.lineTo(view.w * 0.85, view.groundY - view.h * 0.12);
+      ctx.lineTo(view.w, view.groundY - view.h * 0.07);
+      ctx.lineTo(view.w, view.groundY);
+      ctx.closePath();
+      ctx.fill();
+
+      // Distant port cranes on left background
+      const wallPxW = getWallDrawWidthPx();
+      const wallLeftPx = wxToPx(0) - wallPxW;
+      const craneBaseX = Math.max(10, wallLeftPx - 14);
+      const craneTopY = wyToPy(getWallHeight() + Math.max(3.2, getWallHeight() * 0.08));
+      ctx.strokeStyle = 'rgba(100, 116, 139, 0.35)';
+      ctx.lineWidth = 1.6;
+      ctx.beginPath();
+      ctx.moveTo(craneBaseX - 5, view.groundY);
+      ctx.lineTo(craneBaseX - 5, craneTopY);
+      ctx.moveTo(craneBaseX + 5, view.groundY);
+      ctx.lineTo(craneBaseX + 5, craneTopY);
+      // Truss crossbars
+      for (let y = view.groundY - 12; y > craneTopY; y -= 14) {
+        ctx.moveTo(craneBaseX - 5, y);
+        ctx.lineTo(craneBaseX + 5, y - 10);
+        ctx.moveTo(craneBaseX + 5, y);
+        ctx.lineTo(craneBaseX - 5, y - 10);
+      }
+      // Boom arm over wall
+      ctx.moveTo(craneBaseX - 14, craneTopY + 6);
+      ctx.lineTo(wallLeftPx + wallPxW * 0.65, craneTopY + 6);
+      ctx.stroke();
+
+      // Ground asphalt
+      ctx.fillStyle = '#18242e';
+      ctx.fillRect(0, view.groundY, view.w, view.h - view.groundY);
+      ctx.fillStyle = '#293a47';
+      ctx.fillRect(0, view.groundY, view.w, 3);
+    }
+
+    function drawSearchlight() {
+      const wallH = getWallHeight();
+      const ox = wxToPx(-0.15);
+      const oy = wyToPy(wallH + 0.35);
+      const dist = view.h * 1.15;
+      const spread = 0.17;
+      const a1 = searchlightAngle - spread;
+      const a2 = searchlightAngle + spread;
+
+      const grad = ctx.createLinearGradient(ox, oy, ox + Math.cos(searchlightAngle) * dist, oy + Math.sin(searchlightAngle) * dist);
+      grad.addColorStop(0, 'rgba(226, 240, 255, 0.24)');
+      grad.addColorStop(0.55, 'rgba(186, 220, 255, 0.09)');
+      grad.addColorStop(1, 'rgba(186, 220, 255, 0)');
+
+      ctx.save();
+      ctx.fillStyle = grad;
+      ctx.beginPath();
+      ctx.moveTo(ox, oy);
+      ctx.lineTo(ox + Math.cos(a1) * dist, oy + Math.sin(a1) * dist);
+      ctx.lineTo(ox + Math.cos(a2) * dist, oy + Math.sin(a2) * dist);
+      ctx.closePath();
+      ctx.fill();
+      ctx.restore();
+    }
+
+    function drawContainer(yBottomMeters, heightMeters, colorIdx) {
+      const [cMain, cDark] = CONTAINER_COLORS[colorIdx % CONTAINER_COLORS.length];
+      const pw = getWallDrawWidthPx();
+      const px = wxToPx(0) - pw;
+      const pyTop = wyToPy(yBottomMeters + heightMeters);
+      const ph = Math.max(3, heightMeters * view.scale);
+
+      // Body
+      ctx.fillStyle = cMain;
+      ctx.fillRect(px, pyTop, pw, ph);
+
+      // Corrugated ribs
+      ctx.fillStyle = cDark;
+      const ribs = 8;
+      const ribW = pw / (ribs * 2);
+      for (let r = 0; r < ribs; r++) {
+        ctx.fillRect(px + (r * 2 + 0.6) * ribW, pyTop + 1, ribW * 0.85, Math.max(1, ph - 2));
+      }
+
+      // Steel frame border
+      ctx.strokeStyle = 'rgba(15, 23, 42, 0.72)';
+      ctx.lineWidth = 1.2;
+      ctx.strokeRect(px, pyTop, pw, ph);
+      // Subtle top highlight
+      ctx.fillStyle = 'rgba(255,255,255,0.08)';
+      ctx.fillRect(px + 1, pyTop + 1, pw - 2, 1.5);
+    }
+
+    function drawWallAndDefenders() {
+      const wallH = getWallHeight();
+      const count = state.wallContainers;
+      const wallPxW = getWallDrawWidthPx();
+      const wallLeftPx = wxToPx(0) - wallPxW;
+
+      // Draw stacked shipping containers
+      for (let i = 0; i < count; i++) {
+        if (craneDrop && i === count - 1) continue; // drawn falling below
+        drawContainer(i * 2.5, 2.5, i);
+      }
+
+      // Falling container from crane animation
+      if (craneDrop) {
+        const cx = wallLeftPx + wallPxW * 0.5;
+        const topY = wyToPy(wallH + 3.2) + 6;
+        const boxTopY = wyToPy(craneDrop.y + 2.5);
+        ctx.strokeStyle = '#cbd5e1';
+        ctx.lineWidth = 1.5;
+        ctx.beginPath();
+        ctx.moveTo(cx, topY);
+        ctx.lineTo(cx, boxTopY);
+        ctx.stroke();
+        drawContainer(craneDrop.y, 2.5, count - 1);
+      }
+
+      // Wall right-edge steel pillar + meter scale (5 M, 10 M, 15 M...)
+      const pillarX = wxToPx(0);
+      const topPy = wyToPy(wallH);
+      ctx.fillStyle = '#475569';
+      ctx.fillRect(pillarX - 3, topPy, 4.5, view.groundY - topPy);
+
+      // Meter tick labels inside wall with dynamic spacing for tall 50M+ walls
+      const stepM = wallH > 75 ? 20 : wallH > 35 ? 10 : 5;
+      ctx.font = `700 ${Math.max(9.5, Math.min(12, view.scale * 0.72))}px ui-sans-serif, system-ui, sans-serif`;
+      ctx.textAlign = 'left';
+      for (let m = stepM; m <= wallH; m += stepM) {
+        const ty = wyToPy(m);
+        const labelOffsetY = (m >= wallH - 0.1) ? 12 : 4;
+        ctx.fillStyle = '#f59e0b';
+        ctx.fillRect(pillarX - 10, ty - 1, 10, 2);
+        ctx.fillStyle = 'rgba(251, 191, 36, 0.92)';
+        ctx.fillText(`${m} M`, wallLeftPx + 5, ty + labelOffsetY);
+      }
+
+      // Electrified traps along wall face if upgraded
+      if (state.trapsLevel > 0) {
+        ctx.strokeStyle = '#c084fc';
+        ctx.lineWidth = 1.8;
+        ctx.beginPath();
+        const trapStep = Math.max(0.9, wallH / 22);
+        for (let wy = 0.6; wy < wallH - 0.4; wy += trapStep) {
+          const py = wyToPy(wy);
+          ctx.moveTo(pillarX + 1, py);
+          ctx.lineTo(pillarX + 6.5, py - 3);
+          ctx.lineTo(pillarX + 1, py - 6);
+        }
+        ctx.stroke();
+      }
+
+      // Top parapet / concrete battlement
+      ctx.fillStyle = '#64748b';
+      ctx.fillRect(wallLeftPx - 3, topPy - 6, wallPxW + 7, 7);
+      // Searchlight beacon lamp
+      ctx.fillStyle = '#fef08a';
+      ctx.beginPath();
+      ctx.arc(pillarX - 1, topPy - 7, 3.6, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Warning red flash on parapet when zombies bite
+      if (wallWarningAlpha > 0) {
+        ctx.fillStyle = `rgba(239, 68, 68, ${wallWarningAlpha * 0.55})`;
+        ctx.fillRect(wallLeftPx - 3, topPy - 10, wallPxW + 7, 18);
+      }
+
+      // Draw Defenders standing on top of the wall
+      const uScale = Math.max(0.62, Math.min(1.2, view.scale / 15));
+      for (let i = 0; i < state.units.length; i++) {
+        const u = state.units[i];
+        const def = UNIT_DEFS[u.id];
+        const t = state.units.length === 1 ? 0.82 : 0.14 + (i / (state.units.length - 1)) * 0.72;
+        const px = wallLeftPx + t * wallPxW - u.recoil * 2.5;
+        const py = topPy - 6;
+
+        ctx.save();
+        ctx.translate(px, py);
+        ctx.scale(uScale, uScale);
+
+        if (u.id === 'tesla') {
+          // Tesla spire
+          ctx.fillStyle = '#334155';
+          ctx.fillRect(-5, -18, 10, 18);
+          ctx.strokeStyle = '#c084fc';
+          ctx.lineWidth = 2;
+          ctx.beginPath();
+          ctx.moveTo(-6, -12); ctx.lineTo(6, -12);
+          ctx.moveTo(-5, -16); ctx.lineTo(5, -16);
+          ctx.stroke();
+          ctx.fillStyle = '#e879f9';
+          ctx.beginPath();
+          ctx.arc(0, -21, 4.5, 0, Math.PI * 2);
+          ctx.fill();
+        } else {
+          // Stylized soldier (matching photo-2/3 icons!)
+          ctx.fillStyle = '#e2e8f0';
+          ctx.fillRect(-5, -12, 10, 12);
+          ctx.fillStyle = def.color;
+          ctx.fillRect(-4, -9, 8, 5);
+          ctx.fillStyle = '#fde68a';
+          ctx.beginPath();
+          ctx.arc(0, -15, 4.2, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.fillStyle = '#64748b';
+          ctx.beginPath();
+          ctx.arc(0, -16.5, 4.7, Math.PI, 0);
+          ctx.fill();
+          ctx.fillStyle = '#1e293b';
+          if (u.id === 'sniper') {
+            ctx.fillRect(2, -11, 15, 2.5);
+          } else if (u.id === 'rocketeer') {
+            ctx.fillStyle = '#3f6212';
+            ctx.fillRect(-7, -14, 18, 4);
+          } else if (u.id === 'mortar') {
+            ctx.save();
+            ctx.rotate(-0.65);
+            ctx.fillRect(2, -10, 12, 4.5);
+            ctx.restore();
+          } else if (u.id === 'flamer') {
+            ctx.fillStyle = '#ea580c';
+            ctx.fillRect(-8, -12, 4, 8);
+            ctx.fillStyle = '#1e293b';
+            ctx.fillRect(2, -10, 10, 3);
+          } else if (u.id === 'minigunner') {
+            ctx.fillRect(2, -10, 12, 4.5);
+          } else {
+            ctx.fillRect(2, -10, 10, 2.5);
+          }
+        }
+        ctx.restore();
+      }
+    }
+
+    function drawZombiesAndPile() {
+      // 1. Draw dark ominous triangular silhouette strictly braced against our wall!
+      if (pyramidPeak > 0.7 && pyramidBase > 0.5) {
+        const grad = ctx.createLinearGradient(wxToPx(0), wyToPy(pyramidPeak), wxToPx(pyramidBase), view.groundY);
+        grad.addColorStop(0, 'rgba(18, 30, 24, 0.92)');
+        grad.addColorStop(1, 'rgba(8, 14, 16, 0.78)');
+        ctx.fillStyle = grad;
+        ctx.beginPath();
+        ctx.moveTo(wxToPx(0.1), view.groundY);
+        ctx.lineTo(wxToPx(0.1), wyToPy(Math.min(getWallHeight(), pyramidPeak * 0.96)));
+        const steps = 10;
+        for (let s = 1; s <= steps; s++) {
+          const sx = (s / steps) * pyramidBase;
+          const sy = getPyramidSurfaceY(sx) * 0.94;
+          ctx.lineTo(wxToPx(sx), wyToPy(sy));
+        }
+        ctx.lineTo(wxToPx(pyramidBase + 0.35), view.groundY);
+        ctx.closePath();
+        ctx.fill();
+      }
+
+      // 2. Draw individual zombies (deep interior darker, top ridge bright & crisp!)
+      const now = performance.now() * 0.008;
+      for (let i = 0; i < zombies.length; i++) {
+        const z = zombies[i];
+        const px = wxToPx(z.x);
+        const py = wyToPy(z.y);
+        const r = Math.max(2.6, z.radius * view.scale);
+        const bob = z.y < 0.25 ? Math.abs(Math.sin(now * z.speed * 0.45 + z.phase)) * 2.2 : 0;
+
+        // Check depth inside pile for atmospheric shading
+        const surfTop = getPyramidSurfaceY(z.x);
+        const depth = surfTop - z.y;
+        const isDeep = z.inPile && !z.isSurface && depth > 1.3 && z.type !== 'boss' && z.type !== 'brute';
+
+        if (isDeep) {
+          ctx.fillStyle = z.hitFlash > 0 ? '#ffffff' : '#1f3328';
+          ctx.fillRect(px - r * 0.65, py - r * 1.9, r * 1.3, r * 1.9);
+          // Tiny glowing eyes in the dark heap
+          ctx.fillStyle = 'rgba(217, 249, 157, 0.75)';
+          ctx.fillRect(px - r * 0.35, py - r * 1.5, 1.8, 1.8);
+          continue;
+        }
+
+        // Body
+        ctx.fillStyle = z.hitFlash > 0 ? '#ffffff' : (z.slowTimer > 0 ? '#93c5fd' : z.shirt);
+        ctx.fillRect(px - r * 0.58, py - r * 1.35 - bob, r * 1.16, r * 1.35);
+
+        // Head
+        ctx.fillStyle = z.hitFlash > 0 ? '#ffffff' : (z.burnTimer > 0 ? '#fb923c' : z.color);
+        ctx.beginPath();
+        ctx.arc(px, py - r * 1.75 - bob, r * 0.62, 0, Math.PI * 2);
+        ctx.fill();
+
+        // Brute helmet / Boss crown
+        if (z.type === 'brute') {
+          ctx.fillStyle = '#facc15';
+          ctx.beginPath();
+          ctx.arc(px, py - r * 1.95 - bob, r * 0.68, Math.PI, 0);
+          ctx.fill();
+        } else if (z.type === 'boss') {
+          ctx.strokeStyle = '#fde047';
+          ctx.lineWidth = 2;
+          ctx.strokeRect(px - r * 0.72, py - r * 2.4 - bob, r * 1.44, r * 2.4);
+        }
+
+        // Outstretched climbing arms
+        ctx.strokeStyle = z.color;
+        ctx.lineWidth = Math.max(1.4, r * 0.28);
+        ctx.beginPath();
+        ctx.moveTo(px - r * 0.3, py - r * 1.1 - bob);
+        ctx.lineTo(px - r * 1.05, py - r * (z.inPile ? 1.85 : 1.15) - bob);
+        ctx.stroke();
+
+        // Mini HP bar for Brutes & Bosses when damaged
+        if ((z.type === 'brute' || z.type === 'boss') && z.hp < z.maxHp) {
+          const bw = r * 2.2;
+          ctx.fillStyle = 'rgba(0,0,0,0.65)';
+          ctx.fillRect(px - bw / 2, py - r * 2.75 - bob, bw, 3.5);
+          ctx.fillStyle = z.type === 'boss' ? '#ef4444' : '#facc15';
+          ctx.fillRect(px - bw / 2, py - r * 2.75 - bob, bw * Math.max(0, z.hp / z.maxHp), 3.5);
+        }
+      }
+
+      // 3. Live Zombie Pile Height Marker badge (just like "13.0 M" in photo-1.jpg!)
+      if (maxPileHeight > 0.6) {
+        const clampedH = Math.min(getWallHeight(), maxPileHeight);
+        const py = wyToPy(clampedH);
+        const px = wxToPx(0);
+        const danger = clampedH >= getWallHeight() - 2.2;
+
+        ctx.save();
+        ctx.strokeStyle = danger ? '#ef4444' : '#f59e0b';
+        ctx.setLineDash([4, 3]);
+        ctx.lineWidth = 1.5;
+        ctx.beginPath();
+        ctx.moveTo(px - 6, py);
+        ctx.lineTo(px + 28, py);
+        ctx.stroke();
+        ctx.setLineDash([]);
+
+        const label = `${clampedH.toFixed(1)} M`;
+        ctx.font = '800 12px ui-sans-serif, system-ui, sans-serif';
+        const tw = ctx.measureText(label).width;
+        const bx = px - tw - 20;
+        const by = py - 10;
+        ctx.fillStyle = danger ? 'rgba(153, 27, 27, 0.92)' : 'rgba(15, 23, 42, 0.9)';
+        ctx.strokeStyle = danger ? '#f87171' : '#f59e0b';
+        ctx.lineWidth = 1.2;
+        ctx.beginPath();
+        ctx.roundRect(bx, by, tw + 14, 20, 5);
+        ctx.fill();
+        ctx.stroke();
+
+        ctx.fillStyle = danger ? '#fecaca' : '#fbbf24';
+        ctx.textAlign = 'left';
+        ctx.fillText(label, bx + 7, by + 14);
+        ctx.restore();
+      }
+    }
+
+    function drawEffects() {
+      // Napalm burning surface glow
+      for (const nz of napalmZones) {
+        const x1 = wxToPx(nz.xMin);
+        const x2 = wxToPx(nz.xMax);
+        const grad = ctx.createLinearGradient(0, view.groundY - 40, 0, view.groundY);
+        grad.addColorStop(0, 'rgba(249, 115, 22, 0)');
+        grad.addColorStop(1, 'rgba(249, 115, 22, 0.48)');
+        ctx.fillStyle = grad;
+        ctx.fillRect(x1, view.groundY - 40, x2 - x1, 40);
+      }
+
+      // Beams, tracers, flames, lightning, explosion rings
+      for (const b of beams) {
+        const alpha = Math.max(0, b.life / b.maxLife);
+        ctx.save();
+        if (b.type === 'tracer') {
+          ctx.strokeStyle = b.color;
+          ctx.globalAlpha = alpha;
+          ctx.lineWidth = b.width;
+          ctx.beginPath();
+          ctx.moveTo(wxToPx(b.x1), wyToPy(b.y1));
+          ctx.lineTo(wxToPx(b.x2), wyToPy(b.y2));
+          ctx.stroke();
+        } else if (b.type === 'sniper') {
+          ctx.strokeStyle = b.color;
+          ctx.globalAlpha = alpha;
+          ctx.lineWidth = 3.2;
+          ctx.shadowColor = b.color;
+          ctx.shadowBlur = 10;
+          ctx.beginPath();
+          ctx.moveTo(wxToPx(b.x1), wyToPy(b.y1));
+          ctx.lineTo(wxToPx(b.x2), wyToPy(b.y2));
+          ctx.stroke();
+        } else if (b.type === 'flame') {
+          const x1 = wxToPx(b.x1), y1 = wyToPy(b.y1);
+          const x2 = wxToPx(b.x2), y2 = wyToPy(b.y2);
+          const grad = ctx.createLinearGradient(x1, y1, x2, y2);
+          grad.addColorStop(0, `rgba(254, 240, 138, ${alpha * 0.9})`);
+          grad.addColorStop(0.5, `rgba(249, 115, 22, ${alpha * 0.72})`);
+          grad.addColorStop(1, `rgba(220, 38, 38, 0)`);
+          ctx.fillStyle = grad;
+          ctx.beginPath();
+          ctx.moveTo(x1, y1);
+          ctx.lineTo(x2 + 18, y2 - 26);
+          ctx.lineTo(x2 - 14, y2 + 30);
+          ctx.closePath();
+          ctx.fill();
+        } else if (b.type === 'lightning') {
+          ctx.strokeStyle = '#e879f9';
+          ctx.shadowColor = '#c084fc';
+          ctx.shadowBlur = 10;
+          ctx.globalAlpha = alpha;
+          ctx.lineWidth = 2.4;
+          ctx.beginPath();
+          for (let i = 0; i < b.points.length; i++) {
+            const px = wxToPx(b.points[i].x);
+            const py = wyToPy(b.points[i].y);
+            if (i === 0) ctx.moveTo(px, py);
+            else {
+              const prevX = wxToPx(b.points[i - 1].x);
+              const prevY = wyToPy(b.points[i - 1].y);
+              ctx.lineTo((prevX + px) * 0.5 + (Math.random() - 0.5) * 14, (prevY + py) * 0.5 + (Math.random() - 0.5) * 14);
+              ctx.lineTo(px, py);
+            }
+          }
+          ctx.stroke();
+        } else if (b.type === 'ring') {
+          const curR = b.r * view.scale * (1.15 - alpha * 0.65);
+          ctx.strokeStyle = b.color;
+          ctx.globalAlpha = alpha * 0.85;
+          ctx.lineWidth = 2.6;
+          ctx.beginPath();
+          ctx.arc(wxToPx(b.x), wyToPy(b.y), Math.max(2, curR), 0, Math.PI * 2);
+          ctx.stroke();
+        }
+        ctx.restore();
+      }
+
+      // Projectiles (mortar shells, rockets, airstrike bombs)
+      for (const p of projectiles) {
+        const px = wxToPx(p.x);
+        const py = wyToPy(p.y);
+        const ang = Math.atan2(-p.vy, p.vx);
+        ctx.save();
+        ctx.translate(px, py);
+        ctx.rotate(ang);
+        ctx.fillStyle = p.color;
+        ctx.fillRect(-6, -2.5, 12, 5);
+        ctx.fillStyle = '#fef08a';
+        ctx.fillRect(-8, -1.5, 3, 3);
+        ctx.restore();
+      }
+
+      // Particles
+      for (const pt of particles) {
+        const alpha = Math.max(0, pt.life / pt.maxLife);
+        ctx.globalAlpha = alpha;
+        ctx.fillStyle = pt.color;
+        const sz = Math.max(2, pt.size * view.scale);
+        ctx.fillRect(wxToPx(pt.x) - sz / 2, wyToPy(pt.y) - sz / 2, sz, sz);
+      }
+      ctx.globalAlpha = 1;
+
+      // Floating coin / alert texts
+      for (const ft of floatingTexts) {
+        const alpha = Math.min(1, (ft.life / ft.maxLife) * 1.4);
+        ctx.save();
+        ctx.globalAlpha = alpha;
+        ctx.font = ft.big ? '900 14px ui-sans-serif, system-ui, sans-serif' : '800 12px ui-sans-serif, system-ui, sans-serif';
+        ctx.textAlign = 'center';
+        ctx.strokeStyle = 'rgba(0,0,0,0.8)';
+        ctx.lineWidth = 3;
+        ctx.strokeText(ft.text, wxToPx(ft.x), wyToPy(ft.y));
+        ctx.fillStyle = ft.color;
+        ctx.fillText(ft.text, wxToPx(ft.x), wyToPy(ft.y));
+        ctx.restore();
+      }
+    }
+
+    function render() {
+      updateCamera();
+      ctx.save();
+      if (screenShake > 0.1) {
+        ctx.translate((Math.random() - 0.5) * screenShake, (Math.random() - 0.5) * screenShake);
+      }
+      drawBackground();
+      drawSearchlight();
+      drawWallAndDefenders();
+      drawZombiesAndPile();
+      drawEffects();
+      ctx.restore();
+    }
+
+    // ===================== UNIT DIAGRAM SVGs (FOR CHOICE MODAL) =====================
+    function buildUnitDiagramSVG(type) {
+      const commonWall = `
+        <line x1="16" y1="74" x2="184" y2="74" stroke="#475569" stroke-width="2" />
+        <rect x="70" y="34" width="12" height="40" rx="1.5" fill="#64748b" />
+        <circle cx="76" cy="30" r="3.5" fill="#f8fafc" />
+        <!-- Soldier -->
+        <rect x="34" y="45" width="18" height="20" rx="3" fill="#e2e8f0" />
+        <circle cx="43" cy="38" r="6.5" fill="#fde68a" />
+        <path d="M35 37 A8.5 8.5 0 0 1 51 37 Z" fill="#94a3b8" />
+      `;
+      if (type === 'flamer') {
+        return `<svg viewBox="0 0 200 84" class="w-full h-24 rounded-lg bg-slate-950/80 border border-slate-800">
+          ${commonWall}
+          <polygon points="82,36 124,52 114,73 82,58" fill="url(#flGrad)" opacity="0.9" />
+          <defs><linearGradient id="flGrad" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#fef08a"/><stop offset="55%" stop-color="#f97316"/><stop offset="100%" stop-color="#dc2626" stop-opacity="0.3"/></linearGradient></defs>
+          <rect x="92" y="60" width="8" height="14" rx="2" fill="#84cc16" />
+          <rect x="104" y="54" width="8" height="20" rx="2" fill="#84cc16" />
+        </svg>`;
+      }
+      if (type === 'sniper') {
+        return `<svg viewBox="0 0 200 84" class="w-full h-24 rounded-lg bg-slate-950/80 border border-slate-800">
+          ${commonWall}
+          <rect x="52" y="47" width="16" height="3" fill="#1e293b" />
+          <line x1="82" y1="35" x2="176" y2="71" stroke="#bef264" stroke-width="3" />
+          <rect x="108" y="56" width="7" height="18" rx="1.5" fill="#84cc16" />
+          <rect x="132" y="60" width="7" height="14" rx="1.5" fill="#84cc16" />
+          <rect x="156" y="63" width="7" height="11" rx="1.5" fill="#84cc16" />
+        </svg>`;
+      }
+      if (type === 'mortar') {
+        return `<svg viewBox="0 0 200 84" class="w-full h-24 rounded-lg bg-slate-950/80 border border-slate-800">
+          ${commonWall}
+          <path d="M80 34 Q 124 2, 152 58" fill="none" stroke="#facc15" stroke-width="2.5" stroke-dasharray="4 4" />
+          <circle cx="154" cy="60" r="14" fill="rgba(250,204,21,0.22)" stroke="#facc15" stroke-width="2" />
+          <rect x="146" y="58" width="6" height="14" rx="1" fill="#84cc16" />
+          <rect x="155" y="56" width="6" height="16" rx="1" fill="#84cc16" />
+        </svg>`;
+      }
+      if (type === 'rocketeer') {
+        return `<svg viewBox="0 0 200 84" class="w-full h-24 rounded-lg bg-slate-950/80 border border-slate-800">
+          ${commonWall}
+          <rect x="28" y="42" width="32" height="5" rx="1" fill="#4d7c0f" />
+          <path d="M80 35 Q 116 14, 142 57" fill="none" stroke="#ef4444" stroke-width="2.5" stroke-dasharray="5 3" />
+          <circle cx="144" cy="58" r="18" fill="rgba(239,68,68,0.25)" stroke="#ef4444" stroke-width="2" />
+          <rect x="134" y="58" width="6" height="14" rx="1" fill="#84cc16" />
+          <rect x="143" y="54" width="6" height="18" rx="1" fill="#84cc16" />
+          <rect x="152" y="58" width="6" height="14" rx="1" fill="#84cc16" />
+        </svg>`;
+      }
+      if (type === 'minigun') {
+        return `<svg viewBox="0 0 200 84" class="w-full h-24 rounded-lg bg-slate-950/80 border border-slate-800">
+          ${commonWall}
+          <line x1="82" y1="36" x2="146" y2="54" stroke="#60a5fa" stroke-width="2" stroke-dasharray="6 4" />
+          <line x1="82" y1="39" x2="136" y2="66" stroke="#93c5fd" stroke-width="2" stroke-dasharray="6 4" />
+          <line x1="82" y1="34" x2="158" y2="62" stroke="#60a5fa" stroke-width="2" stroke-dasharray="5 5" />
+          <rect x="128" y="58" width="7" height="16" rx="1.5" fill="#84cc16" />
+          <rect x="142" y="60" width="7" height="14" rx="1.5" fill="#84cc16" />
+        </svg>`;
+      }
+      // tesla
+      return `<svg viewBox="0 0 200 84" class="w-full h-24 rounded-lg bg-slate-950/80 border border-slate-800">
+        ${commonWall}
+        <polyline points="80,32 104,48 118,40 132,58 148,50 162,64" fill="none" stroke="#c084fc" stroke-width="2.6" />
+        <rect x="102" y="58" width="7" height="16" rx="1.5" fill="#84cc16" />
+        <rect x="130" y="58" width="7" height="16" rx="1.5" fill="#84cc16" />
+        <rect x="158" y="60" width="7" height="14" rx="1.5" fill="#84cc16" />
+      </svg>`;
+    }
+
+    // ===================== UI SYNC =====================
+    let renderedUnitsKey = '';
+
+    function renderUnitsList() {
+      const container = document.getElementById('unitsList');
+      const currentKey = state.units.map(u => u.id).join(',');
+
+      if (currentKey !== renderedUnitsKey) {
+        renderedUnitsKey = currentKey;
+        container.innerHTML = '';
+
+        for (const u of state.units) {
+          const def = UNIT_DEFS[u.id];
+          const row = document.createElement('div');
+          row.className = 'rounded-xl border border-[var(--border)] bg-[var(--background)] p-2.5 flex items-center justify-between gap-2';
+          row.dataset.unitRow = u.id;
+          row.innerHTML = `
+            <div class="flex items-center gap-2.5 min-w-0">
+              <div data-u-lvl class="w-9 h-9 rounded-lg flex items-center justify-center font-black text-xs shrink-0 border border-white/10"
+                   style="background:${def.color}22; color:${def.color};"></div>
+              <div class="min-w-0">
+                <div class="flex items-center gap-1.5">
+                  <span class="text-xs font-black truncate">${def.name}</span>
+                  <span data-u-men class="text-[11px] text-[var(--muted-foreground)] shrink-0"></span>
+                </div>
+                <div data-u-stars class="text-[11px] text-amber-400 leading-tight tracking-tight"></div>
+                <div data-u-stat class="text-xs text-[var(--muted-foreground)] tabular-nums truncate"></div>
+              </div>
+            </div>
+            <button data-upgrade-unit="${u.id}"
+                    class="shrink-0 px-3 py-2 rounded-lg text-xs font-black bg-sky-500 hover:bg-sky-400 text-slate-950 disabled:opacity-40 disabled:cursor-not-allowed transition cursor-pointer tabular-nums">
+            </button>
+          `;
+          row.querySelector('[data-upgrade-unit]').addEventListener('click', () => {
+            const unit = state.units.find(x => x.id === u.id);
+            if (!unit) return;
+            const st = getUnitStats(unit);
+            if (state.coins < st.cost) return;
+            state.coins -= st.cost;
+            unit.level++;
+            sfx.play('upgrade');
+            saveGame();
+            syncUI();
+          });
+          container.appendChild(row);
+        }
+      }
+
+      for (const u of state.units) {
+        const def = UNIT_DEFS[u.id];
+        const st = getUnitStats(u);
+        const row = container.querySelector(`[data-unit-row="${u.id}"]`);
+        if (!row) continue;
+
+        const statDetail = u.id === 'flamer'
+          ? `伤害 ${fmtNum(st.dmg)}/秒 · 射程 ${(def.range + (u.level - 1) * 0.12).toFixed(1)} 米`
+          : u.id === 'tesla'
+          ? `伤害 ${fmtNum(st.dmg)} · 连锁 ${def.chains + Math.floor((u.level - 1) / 3)}`
+          : `伤害 ${fmtNum(st.dmg)} · ${st.rate.toFixed(1)}/秒`;
+
+        row.querySelector('[data-u-lvl]').textContent = `${u.level} 级`;
+        row.querySelector('[data-u-men]').textContent = `${st.men} 人`;
+        row.querySelector('[data-u-stars]').textContent = '★'.repeat(st.stars) + '☆'.repeat(5 - st.stars);
+        row.querySelector('[data-u-stat]').textContent = statDetail;
+        const btn = row.querySelector('[data-upgrade-unit]');
+        btn.textContent = `🪙 ${fmtNum(st.cost)}`;
+        btn.disabled = state.coins < st.cost;
+      }
+    }
+
+    function syncSkillsUI() {
+      const mapping = [
+        ['napalm', 'skillNapalm', 'cdNapalm', 'cdTextNapalm'],
+        ['airstrike', 'skillAirstrike', 'cdAirstrike', 'cdTextAirstrike'],
+        ['overdrive', 'skillOverdrive', 'cdOverdrive', 'cdTextOverdrive']
+      ];
+      for (const [key, btnId, fillId, textId] of mapping) {
+        const sk = skills[key];
+        const btn = document.getElementById(btnId);
+        const fill = document.getElementById(fillId);
+        const txt = document.getElementById(textId);
+        if (sk.cd > 0) {
+          btn.disabled = true;
+          fill.style.transform = `scaleY(${(sk.cd / sk.maxCd).toFixed(3)})`;
+          txt.textContent = Math.ceil(sk.cd) + '秒';
+          txt.classList.remove('hidden');
+        } else {
+          btn.disabled = false;
+          fill.style.transform = 'scaleY(0)';
+          txt.classList.add('hidden');
+        }
+      }
+    }
+
+    function syncUI() {
+      const wallH = getWallHeight();
+      const totalDps = getTotalDps();
+
+      document.getElementById('stageBadge').textContent = getStageLabel(state.stage);
+      document.getElementById('coinsDisplay').textContent = fmtNum(state.coins);
+      document.getElementById('dpsTopBadge').textContent = `${fmtNum(totalDps)} 伤害/秒`;
+      document.getElementById('totalDpsDisplay').textContent = `${fmtNum(totalDps)} 伤害/秒`;
+
+      // Wall HUD
+      document.getElementById('wallHeightHud').textContent = `${wallH.toFixed(1)} 米`;
+      document.getElementById('wallHpText').textContent = `${Math.ceil(state.wallHp)} / ${state.wallMaxHp}`;
+      const hpPct = Math.max(0, Math.min(100, (state.wallHp / state.wallMaxHp) * 100));
+      const hpBar = document.getElementById('wallHpBar');
+      hpBar.style.width = hpPct + '%';
+      hpBar.className = 'h-full transition-all duration-150 ' + (hpPct < 30 ? 'bg-red-500' : hpPct < 60 ? 'bg-amber-400' : 'bg-emerald-500');
+      document.getElementById('canvasShell').classList.toggle('danger-pulse', hpPct < 35 && stageStatus === 'fighting');
+
+      // Zombies & Pile HUD
+      const leftCount = Math.max(0, (waveTotal - waveSpawned) + zombies.length);
+      document.getElementById('zombiesLeftHud').textContent = leftCount;
+      document.getElementById('pileHeightHud').textContent = `${Math.min(wallH, maxPileHeight).toFixed(1)} 米`;
+
+      // Boss HUD
+      const boss = zombies.find(z => z.type === 'boss');
+      const bossHud = document.getElementById('bossHud');
+      if (boss) {
+        bossHud.classList.remove('hidden');
+        document.getElementById('bossHpText').textContent = `${fmtNum(Math.ceil(boss.hp))} / ${fmtNum(boss.maxHp)}`;
+        document.getElementById('bossHpBar').style.width = Math.max(0, (boss.hp / boss.maxHp) * 100) + '%';
+      } else {
+        bossHud.classList.add('hidden');
+      }
+
+      // Wave Progress bar
+      const pct = Math.min(100, (waveKilled / Math.max(1, waveTotal)) * 100);
+      document.getElementById('waveProgressBar').style.width = pct + '%';
+      document.getElementById('waveLabelLeft').textContent = `波次：${getStageLabel(state.stage)}`;
+      document.getElementById('waveLabelCenter').textContent = `${waveKilled} / ${waveTotal}`;
+      const totalMen = state.units.reduce((acc, u) => acc + getUnitStats(u).men, 0);
+      document.getElementById('waveLabelRight').textContent = `守军：${totalMen}`;
+
+      // Units list
+      renderUnitsList();
+
+      // Unlock new unit card
+      const unlockTier = getAvailableUnlockTier();
+      const unlockCard = document.getElementById('unlockUnitCard');
+      if (!unlockTier) {
+        unlockCard.classList.add('hidden');
+      } else {
+        unlockCard.classList.remove('hidden');
+        const btn = document.getElementById('unlockUnitBtn');
+        btn.textContent = `🪙 ${fmtNum(unlockTier.cost)}`;
+        btn.disabled = state.coins < unlockTier.cost;
+        document.getElementById('unlockUnitSub').textContent = unlockTier.pair
+          ? `${UNIT_DEFS[unlockTier.pair[0]].name} 或 ${UNIT_DEFS[unlockTier.pair[1]].name}`
+          : '从剩余专家中选择';
+      }
+
+      // Wall & Clicker buttons
+      const wallCost = getRaiseWallCost();
+      document.getElementById('quickWallLvl').textContent = `${wallH.toFixed(1)} 米`;
+      document.getElementById('fortWallHeight').textContent = `${wallH.toFixed(1)} 米`;
+      const qWallBtn = document.getElementById('quickRaiseWallBtn');
+      const fWallBtn = document.getElementById('fortRaiseWallBtn');
+      qWallBtn.textContent = `🪙 ${fmtNum(wallCost)}`;
+      fWallBtn.textContent = `🪙 ${fmtNum(wallCost)}`;
+      qWallBtn.disabled = state.coins < wallCost;
+      fWallBtn.disabled = state.coins < wallCost;
+
+      const clickSt = getClickStats();
+      document.getElementById('clickLvlBadge').textContent = `${state.clickLevel} 级`;
+      document.getElementById('clickStatsText').textContent = `点击伤害：${fmtNum(clickSt.dmg)} · 范围 ${clickSt.radius.toFixed(1)} 米 · 按住连射！`;
+      const clickBtn = document.getElementById('upgradeClickBtn');
+      clickBtn.textContent = `🪙 ${fmtNum(clickSt.cost)}`;
+      clickBtn.disabled = state.coins < clickSt.cost;
+
+      const trapsCost = getTrapsCost();
+      document.getElementById('trapsLvlBadge').textContent = `${state.trapsLevel} 级`;
+      document.getElementById('trapsStatsText').textContent = state.trapsLevel === 0
+        ? '电击并减速所有沿墙攀爬的丧尸。'
+        : `对墙丧尸伤害：${fmtNum(getTrapsDps())} 伤害/秒，减速 48%。`;
+      const trapsBtn = document.getElementById('upgradeTrapsBtn');
+      trapsBtn.textContent = `🪙 ${fmtNum(trapsCost)}`;
+      trapsBtn.disabled = state.coins < trapsCost;
+
+      const repCost = getRepairCost();
+      document.getElementById('repairHpBadge').textContent = `${Math.round(hpPct)}%`;
+      const repBtn = document.getElementById('repairWallBtn');
+      repBtn.textContent = `🪙 ${fmtNum(repCost)}`;
+      repBtn.disabled = state.coins < repCost || state.wallHp >= state.wallMaxHp;
+
+      const greedCost = getGreedCost();
+      document.getElementById('greedLvlBadge').textContent = `×${getCoinMultiplier().toFixed(2)}`;
+      const greedBtn = document.getElementById('upgradeGreedBtn');
+      greedBtn.textContent = `🪙 ${fmtNum(greedCost)}`;
+      greedBtn.disabled = state.coins < greedCost;
+
+      syncSkillsUI();
+    }
+
+    // ===================== CHOICE MODAL =====================
+    function openUnlockChoice() {
+      const tier = getAvailableUnlockTier();
+      if (!tier || state.coins < tier.cost) return;
+
+      let options = [];
+      if (tier.pair) {
+        options = tier.pair.filter(id => !state.units.some(u => u.id === id));
+      }
+      if (options.length < 2) {
+        for (const id of tier.remaining) {
+          if (!options.includes(id)) options.push(id);
+          if (options.length === 2) break;
+        }
+      }
+      if (options.length === 0) return;
+
+      state.coins -= tier.cost;
+      pendingChoice = { cost: tier.cost, wasPaused: state.paused };
+      state.paused = true;
+
+      const cards = document.getElementById('choiceCards');
+      cards.innerHTML = '';
+
+      for (const id of options) {
+        const def = UNIT_DEFS[id];
+        const val1 = id === 'flamer' ? def.baseDmg : def.baseDmg;
+        const val2 = id === 'flamer' ? `${def.range} 米` : id === 'tesla' ? `${def.chains} 目标` : def.baseRate.toFixed(1);
+
+        const card = document.createElement('div');
+        card.className = 'rounded-xl bg-slate-800/80 border border-slate-700 p-3.5 flex flex-col gap-2.5 hover:border-emerald-400/70 transition';
+        card.innerHTML = `
+          ${buildUnitDiagramSVG(def.diagram)}
+          <div class="text-center">
+            <div class="text-lg font-black text-white">${def.name}</div>
+            <div class="text-xs text-slate-300 mt-0.5 min-h-[2rem]">${def.role}</div>
+          </div>
+          <div class="grid grid-cols-2 gap-2">
+            <div class="rounded-lg bg-slate-900/90 border border-slate-700/80 py-1.5 px-2 text-center">
+              <div class="text-[10px] font-bold text-slate-400 uppercase">${def.stat1Label}</div>
+              <div class="text-base font-black text-white tabular-nums">${val1}</div>
+            </div>
+            <div class="rounded-lg bg-slate-900/90 border border-slate-700/80 py-1.5 px-2 text-center">
+              <div class="text-[10px] font-bold text-slate-400 uppercase">${def.stat2Label}</div>
+              <div class="text-base font-black text-white tabular-nums">${val2}</div>
+            </div>
+          </div>
+          <button data-pick-unit="${id}" class="w-full py-2.5 rounded-xl font-black text-sm bg-emerald-500 hover:bg-emerald-400 text-slate-950 transition cursor-pointer">
+            选择
+          </button>
+        `;
+        cards.appendChild(card);
+      }
+
+      cards.querySelectorAll('[data-pick-unit]').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const picked = btn.getAttribute('data-pick-unit');
+          state.units.push({ id: picked, level: 1, cd: 0, recoil: 0 });
+          state.unlockStep++;
+          sfx.play('upgrade');
+          document.getElementById('choiceModal').classList.add('hidden');
+          state.paused = pendingChoice ? pendingChoice.wasPaused : false;
+          pendingChoice = null;
+          saveGame();
+          syncUI();
+        });
+      });
+
+      document.getElementById('choiceModal').classList.remove('hidden');
+      syncUI();
+    }
+
+    // ===================== ACTIONS & EVENTS =====================
+    function raiseWall() {
+      const cost = getRaiseWallCost();
+      if (state.coins < cost) return;
+      state.coins -= cost;
+      const oldTop = getWallHeight();
+      state.wallContainers++;
+      state.wallMaxHp += 140;
+      state.wallHp = Math.min(state.wallMaxHp, state.wallHp + Math.round(state.wallMaxHp * 0.35));
+      craneDrop = { y: oldTop + 6.5, targetY: oldTop };
+      sfx.play('upgrade');
+      addFloatingText(-WALL_WIDTH * 0.5, oldTop + 2.5, `城墙 +2.5 米！`, '#fbbf24', true);
+      saveGame();
+      syncUI();
+    }
+
+    document.getElementById('quickRaiseWallBtn').addEventListener('click', raiseWall);
+    document.getElementById('fortRaiseWallBtn').addEventListener('click', raiseWall);
+    document.getElementById('unlockUnitBtn').addEventListener('click', openUnlockChoice);
+
+    document.getElementById('cancelChoiceBtn').addEventListener('click', () => {
+      if (pendingChoice) {
+        state.coins += pendingChoice.cost;
+        state.paused = pendingChoice.wasPaused;
+        pendingChoice = null;
+      }
+      document.getElementById('choiceModal').classList.add('hidden');
+      syncUI();
+    });
+
+    document.getElementById('upgradeClickBtn').addEventListener('click', () => {
+      const st = getClickStats();
+      if (state.coins < st.cost) return;
+      state.coins -= st.cost;
+      state.clickLevel++;
+      sfx.play('upgrade');
+      saveGame();
+      syncUI();
+    });
+
+    document.getElementById('upgradeTrapsBtn').addEventListener('click', () => {
+      const cost = getTrapsCost();
+      if (state.coins < cost) return;
+      state.coins -= cost;
+      state.trapsLevel++;
+      sfx.play('upgrade');
+      saveGame();
+      syncUI();
+    });
+
+    document.getElementById('repairWallBtn').addEventListener('click', () => {
+      const cost = getRepairCost();
+      if (state.coins < cost || state.wallHp >= state.wallMaxHp) return;
+      state.coins -= cost;
+      state.wallHp = Math.min(state.wallMaxHp, state.wallHp + Math.round(state.wallMaxHp * 0.5));
+      // Knockback zombies clinging to the wall
+      for (const z of zombies) {
+        if (z.x < 3.5) { z.x += 2.2; z.vy += 2.5; }
+      }
+      sfx.play('upgrade');
+      addFloatingText(0.5, getWallHeight(), '🔧 维修 +50%', '#34d399', true);
+      saveGame();
+      syncUI();
+    });
+
+    document.getElementById('upgradeGreedBtn').addEventListener('click', () => {
+      const cost = getGreedCost();
+      if (state.coins < cost) return;
+      state.coins -= cost;
+      state.greedLevel++;
+      sfx.play('upgrade');
+      saveGame();
+      syncUI();
+    });
+
+    // Tabs
+    const tabDefense = document.getElementById('tabDefense');
+    const tabFortress = document.getElementById('tabFortress');
+    const panelDefense = document.getElementById('panelDefense');
+    const panelFortress = document.getElementById('panelFortress');
+
+    function setTab(which) {
+      const isDef = which === 'defense';
+      panelDefense.classList.toggle('hidden', !isDef);
+      panelFortress.classList.toggle('hidden', isDef);
+      tabDefense.className = isDef
+        ? 'px-2.5 py-1 rounded-md text-xs font-extrabold transition cursor-pointer bg-sky-600 text-white'
+        : 'px-2.5 py-1 rounded-md text-xs font-extrabold transition cursor-pointer text-[var(--muted-foreground)] hover:text-[var(--foreground)]';
+      tabFortress.className = !isDef
+        ? 'px-2.5 py-1 rounded-md text-xs font-extrabold transition cursor-pointer bg-sky-600 text-white'
+        : 'px-2.5 py-1 rounded-md text-xs font-extrabold transition cursor-pointer text-[var(--muted-foreground)] hover:text-[var(--foreground)]';
+    }
+    tabDefense.addEventListener('click', () => setTab('defense'));
+    tabFortress.addEventListener('click', () => setTab('fortress'));
+
+    // Header Controls
+    document.getElementById('speedBtn').addEventListener('click', () => {
+      state.speedMult = state.speedMult === 1 ? 2 : 1;
+      document.getElementById('speedBtn').textContent = `${state.speedMult}×`;
+    });
+
+    document.getElementById('pauseBtn').addEventListener('click', () => {
+      if (pendingChoice) return;
+      state.paused = !state.paused;
+      document.getElementById('pauseBtn').textContent = state.paused ? '▶' : '⏸';
+    });
+
+    document.getElementById('soundBtn').addEventListener('click', () => {
+      sfx.enabled = !sfx.enabled;
+      document.getElementById('soundBtn').textContent = sfx.enabled ? '🔊' : '🔇';
+    });
+
+    document.getElementById('resetBtn').addEventListener('click', () => {
+      if (!confirm('重置进度并从第 1 波重新开始？')) return;
+      localStorage.removeItem(SAVE_KEY);
+      state = createInitialState();
+      skills.napalm.cd = 0; skills.airstrike.cd = 0; skills.overdrive.cd = 0; skills.overdrive.active = 0;
+      startStage(1, true);
+    });
+
+    // Stage Banners
+    document.getElementById('nextStageBtn').addEventListener('click', () => startStage(state.stage + 1));
+    document.getElementById('retryStageBtn').addEventListener('click', () => startStage(state.stage, true));
+    document.getElementById('prevStageBtn').addEventListener('click', () => startStage(Math.max(1, state.stage - 1), true));
+
+    // Active Skill Buttons
+    document.getElementById('skillNapalm').addEventListener('click', () => activateSkill('napalm'));
+    document.getElementById('skillAirstrike').addEventListener('click', () => activateSkill('airstrike'));
+    document.getElementById('skillOverdrive').addEventListener('click', () => activateSkill('overdrive'));
+
+    // Keyboard shortcuts
+    window.addEventListener('keydown', (e) => {
+      if (e.key === '1') activateSkill('napalm');
+      else if (e.key === '2') activateSkill('airstrike');
+      else if (e.key === '3') activateSkill('overdrive');
+      else if (e.code === 'Space' && !pendingChoice) {
+        e.preventDefault();
+        state.paused = !state.paused;
+        document.getElementById('pauseBtn').textContent = state.paused ? '▶' : '⏸';
+      }
+    });
+
+    // Canvas Pointer Input (Click / Hold to Shoot!)
+    function updatePointerFromEvent(e) {
+      const rect = canvas.getBoundingClientRect();
+      const px = e.clientX - rect.left;
+      const py = e.clientY - rect.top;
+      pointer.wx = pxToWx(px);
+      pointer.wy = pyToWy(py);
+    }
+
+    canvas.addEventListener('pointerdown', (e) => {
+      e.preventDefault();
+      sfx.init();
+      try { canvas.setPointerCapture(e.pointerId); } catch (_) {}
+      updatePointerFromEvent(e);
+      pointer.down = true;
+      if (pointer.fireCd <= 0) {
+        fireManualClick(pointer.wx, pointer.wy);
+        pointer.fireCd = 0.14;
+      }
+    });
+    canvas.addEventListener('pointermove', (e) => {
+      if (pointer.down) {
+        e.preventDefault();
+        updatePointerFromEvent(e);
+      }
+    });
+    canvas.addEventListener('pointerup', () => { pointer.down = false; });
+    canvas.addEventListener('pointercancel', () => { pointer.down = false; });
+    canvas.addEventListener('touchstart', (e) => { e.preventDefault(); }, { passive: false });
+    canvas.addEventListener('touchmove', (e) => { e.preventDefault(); }, { passive: false });
+    canvas.addEventListener('contextmenu', (e) => { e.preventDefault(); });
+    canvas.addEventListener('selectstart', (e) => { e.preventDefault(); });
+    canvas.addEventListener('dragstart', (e) => { e.preventDefault(); });
+    document.getElementById('canvasShell').addEventListener('selectstart', (e) => { e.preventDefault(); });
+    document.getElementById('canvasShell').addEventListener('contextmenu', (e) => { e.preventDefault(); });
+
+    window.addEventListener('resize', resizeCanvas);
+    window.addEventListener('themechange', render);
+
+    // ===================== BOOT & LOOP =====================
+    loadGame();
+    resizeCanvas();
+    startStage(state.stage, false);
+
+    let lastTime = performance.now();
+    let uiTimer = 0;
+
+    function loop(now) {
+      const dt = Math.min(0.05, (now - lastTime) / 1000);
+      lastTime = now;
+
+      step(dt);
+      render();
+
+      uiTimer += dt;
+      if (uiTimer >= 0.18) {
+        uiTimer = 0;
+        syncUI();
+      }
+
+      requestAnimationFrame(loop);
+    }
+
+    requestAnimationFrame(loop);
+  })();
+  </script>
+  <script>
+    if ('serviceWorker' in navigator) {
+      window.addEventListener('load', () => {
+        navigator.serviceWorker.register('./sw.js').catch(() => {});
+      });
+    }
+  </script>
+</body>
+</html>
